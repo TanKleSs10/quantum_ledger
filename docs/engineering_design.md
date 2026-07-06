@@ -47,16 +47,16 @@ Ejemplos:
 
 `/gastos` y `/resumen` no son lo mismo: el primero es una lista (detalle), el segundo son números agregados (totales). Si se mezclan en un solo comando, ninguno de los dos cumple bien su propósito.
 
-### Nota importante: no mostrar "deuda" de tarjetas todavía
+### Nota importante: deuda queda fuera del MVP
 
-`accounts` ya soporta `account_type = CREDITO` y `credit_limit`, pero la tabla `account_payments` (pagos hechos a la tarjeta) queda documentada para después, no se implementa en el MVP. Esto significa que, por ahora, **no hay forma de saber cuánto ya pagaste de una tarjeta** — solo cuánto has gastado con ella.
+`accounts` ya soporta `account_type = CREDITO` y `credit_limit`, pero el MVP no calcula deuda actual, pagos a tarjeta ni crédito disponible. Esto significa que, por ahora, **no hay forma de saber cuánto ya pagaste de una tarjeta** — solo cuánto has gastado con ella.
 
-Por eso, en `/cuentas` y `/resumen`, el MVP debe mostrar únicamente **"gasto acumulado en el corte"** para todas las cuentas por igual (efectivo, débito, crédito), sin usar la palabra "deuda" ni intentar calcular cuánto se debe en una tarjeta. Mostrar una cifra de "deuda" sin restar pagos daría un número inflado y poco confiable — es preferible no mostrar el dato hasta tener `account_payments` implementado, en vez de mostrarlo mal.
+Por eso, en `/cuentas` y `/resumen`, el MVP debe mostrar únicamente **"gasto acumulado en el corte"** para todas las cuentas por igual (efectivo, débito, crédito), sin usar la palabra "deuda", "crédito disponible" ni intentar calcular cuánto se debe en una tarjeta. Mostrar una cifra de deuda sin registrar pagos daría un número inflado y poco confiable.
 
 ### Qué NO entra en el MVP (a propósito)
 
 - Dashboards, gráficas, resúmenes visuales.
-- Pagos a tarjeta de crédito (`account_payments`) y cálculo de deuda real — ver nota arriba.
+- Pagos a tarjeta de crédito, cálculo de deuda real y crédito disponible — ver nota arriba.
 - Objetivos financieros y aportes (ahorro con metas) — ver Fase 2.
 - WhatsApp u otros canales (pero el diseño los va a soportar sin refactor).
 - Gastos fijos recurrentes automáticos, alertas inteligentes — ver Fase 3.
@@ -122,7 +122,7 @@ Representa cuentas y tarjetas — sin datos sensibles, solo lo necesario para id
 |`user_id`|BIGINT, FK → users.id||
 |`alias`|VARCHAR(50)|nombre libre, ej. "NU TDC", "BBVA TDC", "Efectivo"|
 |`account_type`|VARCHAR(20)|EFECTIVO, DEBITO, AHORRO, NOMINA, CREDITO|
-|`last_four_digits`|VARCHAR(4), NULLABLE|nunca el número completo|
+|`last_four_digits`|VARCHAR(4), NULLABLE|opcional; aplica sobre todo a cuentas bancarias o crédito, y queda `NULL` para efectivo u otras cuentas sin dígitos|
 |`credit_limit`|DECIMAL(10,2), NULLABLE|solo si account_type = CREDITO|
 |`is_active`|BOOLEAN||
 |`created_at`|TIMESTAMP||
@@ -130,18 +130,6 @@ Representa cuentas y tarjetas — sin datos sensibles, solo lo necesario para id
 Restricción única: (user_id, alias) insensible a mayúsculas — evita alias duplicados como "BA" y "ba" para el mismo usuario.
 
 Nota: el saldo de una cuenta no se guarda como columna fija — se calcula a partir de `movements`. Esto evita que el saldo se desincronice de los movimientos reales.
-
-#### `account_payments`
-
-Pagos hechos a una cuenta de crédito (reducen la deuda). Necesario porque un pago a la tarjeta no es un "movimiento" normal de gasto/ingreso — es una transferencia de una cuenta a otra (ej. de "Nómina" a "NU TDC").
-
-|Columna|Tipo|Notas|
-|---|---|---|
-|`id`|BIGINT, PK||
-|`account_id`|BIGINT, FK → accounts.id|cuenta de crédito que recibe el pago|
-|`source_account_id`|BIGINT, FK → accounts.id, NULLABLE|de dónde salió el dinero, si se registró|
-|`amount`|DECIMAL(10,2)||
-|`payment_date`|DATE||
 
 #### `categories`
 
@@ -184,13 +172,12 @@ Pagos hechos a una cuenta de crédito (reducen la deuda). Necesario porque un pa
 SELECT
   SUM(CASE WHEN movement_type = 'INCOME' THEN amount ELSE 0 END)
   - SUM(CASE WHEN movement_type = 'EXPENSE' THEN amount ELSE 0 END)
-  - COALESCE((SELECT SUM(amount) FROM account_payments WHERE account_id = :id), 0)
 AS balance
 FROM movements
 WHERE account_id = :id;
 ```
 
-Para cuentas de crédito, la "deuda actual" es la inversa: gastos acumulados menos pagos hechos.
+Para cuentas de crédito, el MVP no calcula deuda actual. Solo se puede mostrar gasto acumulado en el corte hasta que exista el flujo de pagos a tarjeta.
 
 ### Diagrama de relaciones (texto)
 
@@ -201,7 +188,6 @@ users (1) ──< (N) categories        [si es custom del usuario]
 users (1) ──< (N) movements
 
 accounts (1) ──< (N) movements
-accounts (1) ──< (N) account_payments
 
 categories (1) ──< (N) category_keywords
 categories (1) ──< (N) movements
@@ -209,6 +195,7 @@ categories (1) ──< (N) movements
 
 ### Tablas que NO se crean en el MVP (documentadas para fases futuras)
 
+- `account_payments` — Fase 2, pagos a tarjeta y cálculo real de deuda/crédito disponible.
 - `financial_goals` y `goal_contributions` — Fase 2, objetivos de ahorro.
 - `fixed_expense_templates` — Fase 3, gastos fijos automáticos.
 - `period_snapshots` — opcional, para congelar cortes cerrados y acelerar reportes históricos.
@@ -234,7 +221,7 @@ Cada canal solo traduce su formato propio a un DTO genérico. Todo lo que pasa d
 
 ```
 controller/
-  TelegramWebhookController.java     <- específico de Telegram, traduce su JSON a DTO
+  Webhook.java                       <- endpoint /webhook/telegram, traduce JSON de Telegram a DTO
   (futuro) WhatsAppWebhookController.java
 
 dto/
@@ -242,6 +229,16 @@ dto/
   MovementResultDTO.java             <- { amount, type, category, account, confirmationMessage }
 
 service/
+  inbound/
+    ChatInboundService.java          <- recibe IncomingMessageDTO y delega al router
+  outbound/
+    MessageSenderService.java        <- contrato común para enviar respuestas
+    TelegramMessageSenderService.java <- llama a la API de Telegram
+  MessageRouterService.java          <- decide si el mensaje es comando o texto
+  command/
+    ChatCommand.java
+    ChatCommandFactory.java
+    StartCommand.java
   MessageIngestionService.java       <- orquesta: encuentra/crea usuario, llama al parser, guarda
   MovementParserService.java         <- extrae monto, signo, alias de cuenta, descripción del texto crudo
   AccountResolverService.java        <- matchea el alias escrito contra accounts.alias del usuario
@@ -269,16 +266,20 @@ repository/
 ### Flujo paso a paso (caso Telegram, MVP)
 
 1. Telegram envía un POST al webhook con el JSON del mensaje.
-2. `TelegramWebhookController` extrae chat_id y text, construye un `IncomingMessageDTO`.
-3. Llama a `messageIngestionService.process(dto)` — a partir de aquí, nada sabe que esto vino de Telegram.
-4. `MessageIngestionService`:
+2. `Webhook` extrae chat_id y text, construye un `IncomingMessageDTO`.
+3. Llama a `chatInboundService.receive(dto)`.
+4. `ChatInboundService` delega a `MessageRouterService`.
+5. `MessageRouterService` decide si es comando o texto. En el flujo de movimientos, delegará a `MessageIngestionService`.
+6. `MessageIngestionService`:
     - Busca o crea el `User` vía `user_channel_identities`.
     - Llama a `MovementParserService.parse(rawText)` -> separa por comas, detecta signo +, extrae { amount, accountAlias, description }.
     - Llama a `AccountResolverService.resolve(user, accountAlias)` -> busca match en accounts. Si no encuentra, lanza una excepción de negocio con la lista de cuentas válidas del usuario.
     - Llama a `CategoryInferenceService.infer(description)` -> busca coincidencias en category_keywords.
     - Construye la entidad `Movement` y llama a `MovementService.save(movement)`.
-5. `MovementService.save()` persiste con `@Transactional`.
-6. El resultado regresa como `MovementResultDTO` hasta el controlador de Telegram, que responde el mensaje de confirmación (o de error, con las cuentas disponibles, si la cuenta no fue reconocida).
+7. `MovementService.save()` persiste con `@Transactional`.
+8. El resultado regresa como texto de respuesta.
+9. `Webhook` envía la respuesta por `MessageSenderService`.
+10. `TelegramMessageSenderService` llama a Telegram `sendMessage`.
 
 ### Validaciones del parser (casos cubiertos)
 

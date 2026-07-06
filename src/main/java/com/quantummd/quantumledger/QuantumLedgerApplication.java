@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class QuantumLedgerApplication {
 
 	public static void main(String[] args) {
+		System.out.println("[QuantumLedgerApplication] starting quantum-ledger");
 		SpringApplication.run(QuantumLedgerApplication.class, args);
 	}
 

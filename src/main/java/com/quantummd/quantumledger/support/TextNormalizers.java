@@ -1,5 +1,6 @@
 package com.quantummd.quantumledger.support;
 
+import java.text.Normalizer;
 import java.util.Locale;
 
 public final class TextNormalizers {
@@ -31,5 +32,12 @@ public final class TextNormalizers {
 
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public static String cleanEnumKey(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .trim()
+                .toUpperCase(Locale.ROOT);
     }
 }

@@ -1,6 +1,6 @@
 ## Resumen de la decisión
 
-El proyecto usa **Layered Architecture** (arquitectura por capas) como base, con el **patrón Adapter** aplicado específicamente en la entrada de canales (Telegram, WhatsApp después). No es Onion, Clean ni Hexagonal puro — es la combinación pragmática que mejor encaja con el nivel actual del proyecto y del aprendizaje.
+El proyecto usa **Layered Architecture** (arquitectura por capas) como base, con el **patrón Adapter** aplicado específicamente en los bordes de canales (Telegram ahora, WhatsApp después). No es Onion, Clean ni Hexagonal puro — es la combinación pragmática que mejor encaja con el nivel actual del proyecto y del aprendizaje.
 
 ## Las capas (de afuera hacia adentro)
 
@@ -102,18 +102,26 @@ Las flechas solo van hacia adentro. Consecuencias prácticas:
 
 Si alguna vez te encuentras escribiendo código donde una capa de "abajo" necesita llamar a una de "arriba", es una señal de que algo está mal ubicado — casi siempre significa que ese código debería estar en una capa más arriba.
 
-## El patrón Adapter (solo para canales de entrada)
+## El patrón Adapter (canales de entrada y salida)
 
-Esta es la única parte del proyecto que **no** sigue el flujo lineal de capas — porque el problema que resuelve es distinto: "múltiples fuentes externas hablan formatos distintos, pero todas deben terminar en la misma lógica de negocio".
+Esta es la única parte del proyecto que **no** sigue el flujo lineal de capas — porque el problema que resuelve es distinto: "múltiples canales externos hablan formatos distintos, pero todos deben entrar y salir por contratos comunes".
 
 ```
 TelegramWebhookController   ──┐
-                                ├──>  IncomingMessageDTO  ──>  MessageIngestionService
+                                ├──>  IncomingMessageDTO  ──>  ChatInboundService  ──>  MessageRouterService
 WhatsAppWebhookController   ──┘         (formato común)         (no sabe de canales)
         (futuro)
 ```
 
-**Regla del patrón**: cada controlador de canal es responsable únicamente de traducir su formato externo (JSON de Telegram, JSON de WhatsApp Business API, lo que sea) a un `IncomingMessageDTO` genérico. Todo lo que pasa después de ese punto (`MessageIngestionService` y los servicios que llama) es 100% agnóstico al canal.
+```
+MessageSenderService  ──>  TelegramMessageSenderService  ──>  Telegram API
+                       └─>  WhatsAppMessageSenderService  ──>  WhatsApp API
+                              (futuro)
+```
+
+**Regla del patrón**: cada controlador de canal es responsable únicamente de traducir su formato externo (JSON de Telegram, JSON de WhatsApp Business API, lo que sea) a un `IncomingMessageDTO` genérico. Todo lo que pasa después de ese punto (`ChatInboundService`, `MessageRouterService` y los servicios que llama) no debe conocer el JSON externo.
+
+Para salida, `MessageSenderService` es el contrato común. Cada adapter concreto (`TelegramMessageSenderService`, futuro `WhatsAppMessageSenderService`) decide cómo enviar el texto por su canal.
 
 **Por qué se aisló justo aquí y no en otro lado**: porque es el único punto del proyecto donde sabes, desde el diseño, que vas a tener múltiples implementaciones reales en el futuro cercano (Telegram ahora, WhatsApp después). En el resto del proyecto (base de datos, lógica financiera) no hay esa variabilidad esperada, así que no se sobre-diseña con abstracciones que no se van a usar.
 
@@ -145,3 +153,4 @@ Si en el futuro el proyecto crece y empiezas a sentir dolor real (querer testear
 - [ ] Si es un `service`, ¿no tiene ninguna referencia a HTTP, JSON externo, ni anotaciones de controlador?
 - [ ] Si es un `controller`, ¿es lo más delgado posible (recibe, traduce a DTO, delega, traduce respuesta)?
 - [ ] Si es algo relacionado a canales (Telegram/WhatsApp), ¿pasa por `IncomingMessageDTO` antes de llegar a la lógica común?
+- [ ] Si envía mensajes a un canal externo, ¿pasa por `MessageSenderService` o un adapter outbound específico?

@@ -25,6 +25,10 @@ public class UserChannelIdentity {
     @Column(name = "external_id", nullable = false, length = 100)
     private String externalId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pending_action", length = 50)
+    private PendingAction pendingAction;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -64,6 +68,14 @@ public class UserChannelIdentity {
 
     public void setExternalId(String externalId) {
         this.externalId = externalId;
+    }
+
+    public PendingAction getPendingAction() {
+        return pendingAction;
+    }
+
+    public void setPendingAction(PendingAction pendingAction) {
+        this.pendingAction = pendingAction;
     }
 
     public LocalDateTime getCreatedAt() {

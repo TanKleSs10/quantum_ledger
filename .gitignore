@@ -37,3 +37,5 @@ out/
 .vscode/
 
 .env
+# Local Pi runtime state
+.atl/

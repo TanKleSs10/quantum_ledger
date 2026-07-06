@@ -21,7 +21,7 @@ services:
       - qm_network
 
   qm_api:
-    build: .
+    image: qm_api:latest
     container_name: qm_api
     depends_on:
       qm_db:
