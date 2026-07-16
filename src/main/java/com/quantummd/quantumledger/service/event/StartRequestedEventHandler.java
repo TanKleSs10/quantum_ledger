@@ -23,10 +23,14 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
 
     @Override
     public String handle(StartRequestedEvent event) {
+        System.out.println("[StartRequestedEventHandler] handling start request: channel="
+                + event.channel()
+                + ", externalUserId=" + event.externalUserId());
         Channel channel = Channel.valueOf(event.channel());
         LoginResult result = loginService.loginOrRegister(channel, event.externalUserId());
 
         if (result.isNewUser()) {
+            System.out.println("[StartRequestedEventHandler] new user start response");
             return """
                 ¡Bienvenido! Tu cuenta fue creada.
 
@@ -39,6 +43,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         }
 
         if (profileService.hasPendingInitialSetup(channel, event.externalUserId())) {
+            System.out.println("[StartRequestedEventHandler] pending profile setup response");
             return """
                 Continuemos con tu configuración inicial.
 
@@ -50,6 +55,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
                 """;
         }
 
+        System.out.println("[StartRequestedEventHandler] returning existing user response");
         return "Bienvenido de vuelta.";
     }
 }

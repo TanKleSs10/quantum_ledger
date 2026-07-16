@@ -27,13 +27,24 @@ public class Webhook {
         IncomingMessageDTO in = null;
 
         try {
+            System.out.println("[Webhook] telegram update received");
             in = toIncomingMessage(update);
+            System.out.println("[Webhook] incoming message mapped: channel="
+                    + in.channel()
+                    + ", externalUserId=" + in.externalUserId()
+                    + ", isCommand=" + in.isCommand());
             String res = chatInboundService.receive(in);
             System.out.println("[Webhook] response='" + res + "'");
+            System.out.println("[Webhook] sending response to channel="
+                    + in.channel()
+                    + ", externalUserId=" + in.externalUserId());
             messageSenderService.send(in.channel(), in.externalUserId(), res);
             return "ok";
         } catch (Exception exception) {
             if (in != null) {
+                System.out.println("[Webhook] sending generic error response to channel="
+                        + in.channel()
+                        + ", externalUserId=" + in.externalUserId());
                 messageSenderService.send(
                         in.channel(),
                         in.externalUserId(),

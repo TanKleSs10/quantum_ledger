@@ -17,18 +17,23 @@ public class InternalEventBus {
     }
 
     public <R> R publish(InternalEvent<R> event) {
+        System.out.println("[InternalEventBus] publishing event=" + event.getClass().getSimpleName());
         InternalEventHandler<InternalEvent<R>, R> handler = findHandler(event);
 
-        return handler.handle(event);
+        R response = handler.handle(event);
+        System.out.println("[InternalEventBus] event handled=" + event.getClass().getSimpleName());
+        return response;
     }
 
     @SuppressWarnings("unchecked")
     private <R> InternalEventHandler<InternalEvent<R>, R> findHandler(InternalEvent<R> event) {
         InternalEventHandler<?, ?> handler = handlers.get(event.getClass());
         if (handler == null) {
+            System.out.println("[InternalEventBus] handler not found for event=" + event.getClass().getSimpleName());
             throw new IllegalStateException("No handler registered for event: " + event.getClass().getSimpleName());
         }
 
+        System.out.println("[InternalEventBus] handler found for event=" + event.getClass().getSimpleName());
         return (InternalEventHandler<InternalEvent<R>, R>) handler;
     }
 }

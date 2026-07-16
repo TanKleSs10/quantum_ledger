@@ -24,14 +24,27 @@ public class TelegramMessageSenderService implements MessageSenderService {
     @Override
     public void send(String channel, String externalUserId, String text) {
         if (!"TELEGRAM".equals(channel)) {
+            System.out.println("[TelegramMessageSenderService] skipping unsupported channel=" + channel);
             return;
         }
 
-        restClient.post()
-                .uri("/bot" + botToken + "/sendMessage")
-                .body(new SendMessageRequest(externalUserId, text))
-                .retrieve()
-                .toBodilessEntity();
+        System.out.println("[TelegramMessageSenderService] sending message: externalUserId="
+                + externalUserId
+                + ", textLength=" + (text == null ? 0 : text.length()));
+
+        try {
+            restClient.post()
+                    .uri("/bot" + botToken + "/sendMessage")
+                    .body(new SendMessageRequest(externalUserId, text))
+                    .retrieve()
+                    .toBodilessEntity();
+            System.out.println("[TelegramMessageSenderService] message sent");
+        } catch (RuntimeException exception) {
+            System.out.println("[TelegramMessageSenderService] message send failed: error='"
+                    + exception.getMessage()
+                    + "'");
+            throw exception;
+        }
     }
 
     private String maskedToken() {

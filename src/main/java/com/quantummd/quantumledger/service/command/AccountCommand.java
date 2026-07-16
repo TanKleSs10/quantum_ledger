@@ -24,13 +24,18 @@ public class AccountCommand implements ChatCommand {
     public String execute(IncomingMessageDTO incoming) {
         String text = incoming.rawText() == null ? "" : incoming.rawText().trim();
         String[] commandParts = text.split("\\s+", 3);
+        System.out.println("[AccountCommand] executing /cuenta: externalUserId="
+                + incoming.externalUserId()
+                + ", rawText='" + text + "'");
 
         if (commandParts.length < 2) {
+            System.out.println("[AccountCommand] no subcommand received. Returning help.");
             return helpAccount();
         }
 
         String subcommand = commandParts[1].toLowerCase(Locale.ROOT);
         String raw = commandParts.length == 3 ? commandParts[2].trim() : "";
+        System.out.println("[AccountCommand] subcommand='" + subcommand + "'");
 
         IncomingMessageDTO newIn = new IncomingMessageDTO(
                 incoming.channel(),
@@ -72,9 +77,11 @@ public class AccountCommand implements ChatCommand {
     }
 
     private String newAccount(IncomingMessageDTO in){
+        System.out.println("[AccountCommand] create account started");
         String[] parts = in.rawText().split(",", -1);
 
         if (parts.length < 2) {
+            System.out.println("[AccountCommand] create account rejected: missing required parts");
             return """
                     Formato inválido.
                     Usa: /cuenta nueva [alias], [tipo], [alias corto opcional]
@@ -83,11 +90,13 @@ public class AccountCommand implements ChatCommand {
         }
 
         if (parts.length > 3) {
+            System.out.println("[AccountCommand] create account rejected: too many parts=" + parts.length);
             return "Formato inválido. Usa máximo 3 datos separados por coma: alias, tipo, alias corto.";
         }
 
         String alias = parts[0].trim();
         if (alias.isBlank()) {
+            System.out.println("[AccountCommand] create account rejected: blank alias");
             return "El alias de la cuenta es obligatorio.";
         }
 
@@ -95,6 +104,7 @@ public class AccountCommand implements ChatCommand {
         try {
             accountType = AccountType.valueOf(TextNormalizers.cleanEnumKey(parts[1]));
         } catch (IllegalArgumentException exception) {
+            System.out.println("[AccountCommand] create account rejected: invalid account type");
             return "Tipo de cuenta inválido. Usa: efectivo, debito, ahorro, nomina o credito.";
         }
 
@@ -110,23 +120,28 @@ public class AccountCommand implements ChatCommand {
                     null
             );
         } catch (IllegalArgumentException exception) {
+            System.out.println("[AccountCommand] create account failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();
         }
 
+        System.out.println("[AccountCommand] account created: alias='" + alias + "'");
         return "Cuenta creada: " + alias;
     }
 
     private String showAccounts(IncomingMessageDTO in){
+        System.out.println("[AccountCommand] list accounts started");
         Channel channel = Channel.valueOf(in.channel());
         List<Account> accounts;
 
         try {
             accounts = accountService.listActiveAccounts(channel, in.externalUserId());
         } catch (IllegalArgumentException exception) {
+            System.out.println("[AccountCommand] list accounts failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();
         }
 
         if (accounts.isEmpty()) {
+            System.out.println("[AccountCommand] no active accounts found");
             return """
                     No tienes cuentas registradas.
                     Crea una con: /cuenta nueva [alias], [tipo]
@@ -134,6 +149,7 @@ public class AccountCommand implements ChatCommand {
         }
 
         StringBuilder response = new StringBuilder("Tus cuentas (corte actual):");
+        System.out.println("[AccountCommand] active accounts found=" + accounts.size());
         for (Account account : accounts) {
             String alias = account.getAlias();
             response.append("\n- ")
@@ -178,8 +194,10 @@ public class AccountCommand implements ChatCommand {
     }
 
     private String deleteAccount(IncomingMessageDTO in){
+        System.out.println("[AccountCommand] delete account started");
         String alias = in.rawText().trim();
         if (alias.isBlank()) {
+            System.out.println("[AccountCommand] delete account rejected: blank alias");
             return "Dime qué cuenta quieres eliminar. Ejemplo: /cuenta eliminar efectivo";
         }
 
@@ -188,9 +206,11 @@ public class AccountCommand implements ChatCommand {
         try {
             accountService.deactivateAccount(channel, in.externalUserId(), alias);
         } catch (IllegalArgumentException exception) {
+            System.out.println("[AccountCommand] delete account failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();
         }
 
+        System.out.println("[AccountCommand] account deactivated: alias='" + alias + "'");
         return "Listo, desactivé la cuenta: " + alias;
     }
 }
