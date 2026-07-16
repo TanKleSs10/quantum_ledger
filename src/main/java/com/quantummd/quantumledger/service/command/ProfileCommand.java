@@ -1,45 +1,95 @@
 package com.quantummd.quantumledger.service.command;
 
 import com.quantummd.quantumledger.dto.IncomingMessageDTO;
-import com.quantummd.quantumledger.service.event.InitialProfileSetupSubmittedEvent;
-import com.quantummd.quantumledger.service.event.InternalEventBus;
+import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.service.ProfileService;
+import com.quantummd.quantumledger.service.ProfileService.ProfileResponse;
+import com.quantummd.quantumledger.service.ProfileService.ProfileUpdate;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 
 @Component
 public class ProfileCommand implements ChatCommand {
-    private final InternalEventBus eventBus;
+    private final ProfileService profileService;
 
-    public ProfileCommand(InternalEventBus eventBus) {
-        this.eventBus = eventBus;
+    public ProfileCommand(ProfileService profileService) {
+        this.profileService = profileService;
     }
 
     @Override
     public String execute(IncomingMessageDTO incoming) {
         String text = incoming.rawText() == null ? "" : incoming.rawText().trim();
         String[] commandParts = text.split("\\s+", 3);
+        System.out.println("[ProfileCommand] executing /perfil: externalUserId="
+                + incoming.externalUserId()
+                + ", rawText='" + text + "'");
 
         if (commandParts.length < 2) {
-            return "El comando /perfil ya está registrado. Falta conectar la consulta del perfil.";
+            return showProfile(incoming);
         }
 
         String subcommand = commandParts[1].toLowerCase(Locale.ROOT);
         String raw = commandParts.length == 3 ? commandParts[2].trim() : "";
+        System.out.println("[ProfileCommand] subcommand='" + subcommand + "'");
 
         return switch (subcommand) {
             case "config" -> configureInitialProfile(incoming, raw);
-            case "nombre" -> "El subcomando /perfil nombre ya está registrado. Falta conectar la actualización del nombre.";
-            case "corte" -> "El subcomando /perfil corte ya está registrado. Falta conectar la configuración del corte.";
-            case "presupuesto" -> "El subcomando /perfil presupuesto ya está registrado. Falta conectar la configuración del presupuesto.";
-            case "ahorro" -> "El subcomando /perfil ahorro ya está registrado. Falta conectar la configuración del ahorro.";
+            case "nombre" -> updateName(incoming, raw);
+            case "corte" -> updatePeriodStartDay(incoming, raw);
+            case "presupuesto" -> updateMonthlyBudget(incoming, raw);
+            case "ahorro" -> updateSavingsFloor(incoming, raw);
             case "ayuda" -> helpProfile();
             default -> "No reconozco ese subcomando. Usa /perfil ayuda para ver las opciones disponibles.";
         };
     }
 
+    private String showProfile(IncomingMessageDTO incoming) {
+        try {
+            System.out.println("[ProfileCommand] show profile started");
+            ProfileResponse profile = profileService.getProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId()
+            );
+
+            return formatProfile(profile);
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] show profile failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+    }
+
+    private String formatProfile(ProfileResponse profile) {
+        return """
+                Claro, este es tu perfil financiero actual:
+
+                Nombre: %s
+                Inicio de corte: día %s
+                Presupuesto mensual: $%s
+                Ahorro objetivo: $%s
+
+                Con estos datos puedo ayudarte a leer mejor tu corte, tu presupuesto disponible y tu avance hacia el ahorro.
+                """.formatted(
+                profile.name(),
+                profile.periodStartDay(),
+                formatAmount(profile.monthlyBudget()),
+                formatAmount(profile.savingsFloor())
+        );
+    }
+
+    private String formatAmount(BigDecimal value) {
+        if (value == null) {
+            return "0";
+        }
+
+        return value.stripTrailingZeros().toPlainString();
+    }
+
     private String configureInitialProfile(IncomingMessageDTO incoming, String raw) {
+        System.out.println("[ProfileCommand] configure initial profile started");
         if (raw.isBlank()) {
+            System.out.println("[ProfileCommand] config rejected: empty payload");
             return """
                     Para configurar tu perfil inicial usa:
                     /perfil config [nombre], [día de corte], [presupuesto mensual], [ahorro]
@@ -49,11 +99,145 @@ public class ProfileCommand implements ChatCommand {
                     """;
         }
 
-        return eventBus.publish(new InitialProfileSetupSubmittedEvent(
-                incoming.channel(),
-                incoming.externalUserId(),
-                raw
-        ));
+        String[] parts = raw.split(",", -1);
+
+        if (parts.length != 4) {
+            System.out.println("[ProfileCommand] config rejected: expected 4 parts, received=" + parts.length);
+            return """
+                    Para terminar tu configuración inicial usa:
+                    /perfil config [nombre], [día de corte], [presupuesto mensual], [ahorro]
+
+                    Ejemplo:
+                    /perfil config Diego, 15, 12000, 3000
+                    """;
+        }
+
+        try {
+            profileService.configureInitialProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId(),
+                    cleanedText(parts[0]),
+                    parseInteger(parts[1]),
+                    parseAmount(parts[2]),
+                    parseAmount(parts[3])
+            );
+        } catch (NumberFormatException exception) {
+            System.out.println("[ProfileCommand] config rejected: invalid numeric value");
+            return "El corte, presupuesto y ahorro deben ser números. Ejemplo: /perfil config Diego, 15, 12000, 3000";
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] config failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+
+        System.out.println("[ProfileCommand] initial profile configured successfully");
+        return "Listo, guardé tu configuración inicial. Usa /ayuda para ver qué puedes hacer.";
+    }
+
+    private String updateName(IncomingMessageDTO incoming, String raw) {
+        System.out.println("[ProfileCommand] update name started");
+        if (raw.isBlank()) {
+            return "Dime el nombre que quieres guardar. Ejemplo: /perfil nombre Diego";
+        }
+
+        try {
+            profileService.updateProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId(),
+                    new ProfileUpdate(cleanedText(raw), null, null, null)
+            );
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] update name failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+
+        return "Listo, actualicé tu nombre a " + cleanedText(raw) + ".";
+    }
+
+    private String updatePeriodStartDay(IncomingMessageDTO incoming, String raw) {
+        System.out.println("[ProfileCommand] update period start day started");
+        if (raw.isBlank()) {
+            return "Dime el día de inicio de tu corte. Ejemplo: /perfil corte 15";
+        }
+
+        Integer periodStartDay;
+        try {
+            periodStartDay = parseInteger(raw);
+            profileService.updateProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId(),
+                    new ProfileUpdate(null, periodStartDay, null, null)
+            );
+        } catch (NumberFormatException exception) {
+            System.out.println("[ProfileCommand] update period start day rejected: invalid number");
+            return "El día de corte debe ser un número entre 1 y 31. Ejemplo: /perfil corte 15";
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] update period start day failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+
+        return "Listo, tu corte iniciará el día " + periodStartDay + ".";
+    }
+
+    private String updateMonthlyBudget(IncomingMessageDTO incoming, String raw) {
+        System.out.println("[ProfileCommand] update monthly budget started");
+        if (raw.isBlank()) {
+            return "Dime tu presupuesto mensual. Ejemplo: /perfil presupuesto 12000";
+        }
+
+        BigDecimal monthlyBudget;
+        try {
+            monthlyBudget = parseAmount(raw);
+            profileService.updateProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId(),
+                    new ProfileUpdate(null, null, monthlyBudget, null)
+            );
+        } catch (NumberFormatException exception) {
+            System.out.println("[ProfileCommand] update monthly budget rejected: invalid number");
+            return "El presupuesto mensual debe ser un número. Ejemplo: /perfil presupuesto 12000";
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] update monthly budget failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+
+        return "Listo, tu presupuesto mensual es $" + formatAmount(monthlyBudget) + ".";
+    }
+
+    private String updateSavingsFloor(IncomingMessageDTO incoming, String raw) {
+        System.out.println("[ProfileCommand] update savings floor started");
+        if (raw.isBlank()) {
+            return "Dime tu ahorro objetivo. Ejemplo: /perfil ahorro 3000";
+        }
+
+        BigDecimal savingsFloor;
+        try {
+            savingsFloor = parseAmount(raw);
+            profileService.updateProfile(
+                    Channel.valueOf(incoming.channel()),
+                    incoming.externalUserId(),
+                    new ProfileUpdate(null, null, null, savingsFloor)
+            );
+        } catch (NumberFormatException exception) {
+            System.out.println("[ProfileCommand] update savings floor rejected: invalid number");
+            return "El ahorro objetivo debe ser un número. Ejemplo: /perfil ahorro 3000";
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[ProfileCommand] update savings floor failed: error='" + exception.getMessage() + "'");
+            return exception.getMessage();
+        }
+
+        return "Listo, tu ahorro objetivo es $" + formatAmount(savingsFloor) + ".";
+    }
+
+    private String cleanedText(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private Integer parseInteger(String value) {
+        return Integer.valueOf(cleanedText(value));
+    }
+
+    private BigDecimal parseAmount(String value) {
+        return new BigDecimal(cleanedText(value));
     }
 
     private String helpProfile() {

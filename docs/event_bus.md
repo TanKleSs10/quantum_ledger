@@ -126,8 +126,6 @@ Usuario responde:
 
 ChatCommandFactory
   -> ProfileCommand
-  -> publica InitialProfileSetupSubmittedEvent
-  -> InitialProfileSetupSubmittedEventHandler
   -> ProfileService.configureInitialProfile(...)
   -> limpia pendingAction
 ```
@@ -137,27 +135,24 @@ ChatCommandFactory
 Usa esta regla:
 
 ```text
-Command = interpreta mensaje y publica intención
+Command = interpreta mensaje
 Event = datos mínimos de la intención
 Handler = orquesta services
 Service = lógica de negocio y persistencia
 ```
 
+Si el comando pertenece claramente a una entidad o servicio del dominio, puede llamar ese service directo.
+Por ejemplo, `ProfileCommand` llama a `ProfileService` porque sus subcomandos administran el perfil.
+
 ## Cuándo usarlo
 
-Úsalo cuando un comando represente una acción de negocio:
+Úsalo cuando el comando no pertenece claramente a un solo service o cuando conviene separar una intención transversal.
 
 - `/start`
-- `/perfil`
-- `/cuenta`
-- `/gastos`
-- `/resumen`
 
 Ejemplos futuros:
 
 ```text
-ProfileUpdateRequestedEvent
-AccountCreateRequestedEvent
 MovementRegisterRequestedEvent
 SummaryRequestedEvent
 ```

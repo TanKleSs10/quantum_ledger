@@ -21,9 +21,42 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public boolean hasPendingInitialSetup(Channel channel, String externalId) {
+        System.out.println("[ProfileService] checking pending initial setup: channel="
+                + channel
+                + ", externalId=" + externalId);
         return channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
                 .map(identity -> identity.getPendingAction() == PendingAction.INITIAL_PROFILE_SETUP)
                 .orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public ProfileResponse getProfile(Channel channel, String externalId) {
+        System.out.println("[ProfileService] getting profile user: channel="
+                + channel
+                + ", externalId=" + externalId);
+        User user = findIdentity(channel, externalId).getUser();
+        System.out.println("[ProfileService] profile user found: userId=" + user.getId());
+        return entityToObject(user);
+    }
+
+    private ProfileResponse entityToObject(User user) {
+        return new ProfileResponse(
+                user.getName(),
+                user.getPeriodStartDay(),
+                user.getMonthlyBudget(),
+                user.getSavingsFloor()
+        );
+    }
+
+    @Transactional
+    public void updateProfile(Channel channel, String externalId, ProfileUpdate update) {
+        System.out.println("[ProfileService] updating profile: channel="
+                + channel
+                + ", externalId=" + externalId);
+        UserChannelIdentity identity = findIdentity(channel, externalId);
+
+        updateProfile(identity, update);
+        System.out.println("[ProfileService] profile updated: userId=" + identity.getUser().getId());
     }
 
     @Transactional
@@ -35,17 +68,45 @@ public class ProfileService {
             BigDecimal monthlyBudget,
             BigDecimal savingsFloor
     ) {
+        System.out.println("[ProfileService] configuring initial profile: channel="
+                + channel
+                + ", externalId=" + externalId);
         UserChannelIdentity identity = findIdentity(channel, externalId);
+
+        updateProfile(identity, new ProfileUpdate(
+                name,
+                periodStartDay,
+                monthlyBudget,
+                savingsFloor
+        ));
+        identity.setPendingAction(null);
+        System.out.println("[ProfileService] initial profile configured: userId=" + identity.getUser().getId());
+    }
+
+    private void updateProfile(UserChannelIdentity identity, ProfileUpdate update) {
         User user = identity.getUser();
 
-        user.setName(requireName(name));
-        user.setPeriodStartDay(requirePeriodStartDay(periodStartDay));
-        user.setMonthlyBudget(requireNonNegative(monthlyBudget, "El presupuesto mensual debe ser mayor o igual a cero."));
-        user.setSavingsFloor(requireNonNegative(savingsFloor, "El ahorro debe ser mayor o igual a cero."));
-        identity.setPendingAction(null);
+        if (update.name() != null) {
+            user.setName(requireName(update.name()));
+        }
+
+        if (update.periodStartDay() != null) {
+            user.setPeriodStartDay(requirePeriodStartDay(update.periodStartDay()));
+        }
+
+        if (update.monthlyBudget() != null) {
+            user.setMonthlyBudget(requireNonNegative(update.monthlyBudget(), "El presupuesto mensual debe ser mayor o igual a cero."));
+        }
+
+        if (update.savingsFloor() != null) {
+            user.setSavingsFloor(requireNonNegative(update.savingsFloor(), "El ahorro debe ser mayor o igual a cero."));
+        }
     }
 
     private UserChannelIdentity findIdentity(Channel channel, String externalId) {
+        System.out.println("[ProfileService] finding channel identity: channel="
+                + channel
+                + ", externalId=" + externalId);
         return channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
                 .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
     }
@@ -73,5 +134,21 @@ public class ProfileService {
         }
 
         return value;
+    }
+
+    public record ProfileResponse(
+            String name,
+            Integer periodStartDay,
+            BigDecimal monthlyBudget,
+            BigDecimal savingsFloor
+    ) {
+    }
+
+    public record ProfileUpdate(
+            String name,
+            Integer periodStartDay,
+            BigDecimal monthlyBudget,
+            BigDecimal savingsFloor
+    ) {
     }
 }

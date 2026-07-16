@@ -20,6 +20,7 @@ public class ChatCommandFactory {
                 "/start", startCommand,
                 "/ayuda", helpCommand,
                 "/perfil", profileCommand,
+                "/profile", profileCommand,
                 "/cuenta", accountCommand,
                 "/gastos", expensesCommand,
                 "/resumen", summaryCommand
