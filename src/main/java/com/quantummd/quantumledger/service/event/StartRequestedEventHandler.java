@@ -1,6 +1,5 @@
 package com.quantummd.quantumledger.service.event;
 
-import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.LoginResult;
 import com.quantummd.quantumledger.service.LoginService;
 import com.quantummd.quantumledger.service.ProfileService;
@@ -26,8 +25,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         System.out.println("[StartRequestedEventHandler] handling start request: channel="
                 + event.channel()
                 + ", externalUserId=" + event.externalUserId());
-        Channel channel = Channel.valueOf(event.channel());
-        LoginResult result = loginService.loginOrRegister(channel, event.externalUserId());
+        LoginResult result = loginService.loginOrRegister(event.channel(), event.externalUserId());
 
         if (result.isNewUser()) {
             System.out.println("[StartRequestedEventHandler] new user start response");
@@ -42,7 +40,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
                 """;
         }
 
-        if (profileService.hasPendingInitialSetup(channel, event.externalUserId())) {
+        if (profileService.hasPendingInitialSetup(event.channel(), event.externalUserId())) {
             System.out.println("[StartRequestedEventHandler] pending profile setup response");
             return """
                 Continuemos con tu configuración inicial.

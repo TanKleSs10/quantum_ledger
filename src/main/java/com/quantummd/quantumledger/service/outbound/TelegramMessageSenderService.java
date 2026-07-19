@@ -1,5 +1,6 @@
 package com.quantummd.quantumledger.service.outbound;
 
+import com.quantummd.quantumledger.entity.Channel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -22,8 +23,8 @@ public class TelegramMessageSenderService implements MessageSenderService {
     }
 
     @Override
-    public void send(String channel, String externalUserId, String text) {
-        if (!"TELEGRAM".equals(channel)) {
+    public void send(Channel channel, String externalUserId, String text) {
+        if (channel != Channel.TELEGRAM) {
             System.out.println("[TelegramMessageSenderService] skipping unsupported channel=" + channel);
             return;
         }

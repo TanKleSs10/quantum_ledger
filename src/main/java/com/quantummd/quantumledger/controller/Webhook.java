@@ -2,9 +2,9 @@ package com.quantummd.quantumledger.controller;
 
 import com.quantummd.quantumledger.dto.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.TelegramUpdateDTO;
+import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.inbound.ChatInboundService;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
-import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -62,7 +62,7 @@ public class Webhook {
                 .anyMatch(e -> "bot_command".equals(e.type()));
 
         return new IncomingMessageDTO(
-                TextNormalizers.enumKey("telegram"),
+                Channel.TELEGRAM,
                 String.valueOf(update.message().chat().id()),
                 update.message().text(),
                 isCommand

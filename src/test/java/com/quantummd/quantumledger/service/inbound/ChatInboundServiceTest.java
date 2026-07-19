@@ -1,6 +1,7 @@
 package com.quantummd.quantumledger.service.inbound;
 
 import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.MessageRouterService;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,7 @@ class ChatInboundServiceTest {
 
     @Test
     void receiveDelegatesIncomingMessageToRouter() {
-        IncomingMessageDTO in = new IncomingMessageDTO("TELEGRAM", "123", "/start", true);
+        IncomingMessageDTO in = new IncomingMessageDTO(Channel.TELEGRAM, "123", "/start", true);
 
         when(messageRouterService.route(in)).thenReturn("Bienvenido de vuelta.");
 

@@ -1,7 +1,6 @@
 package com.quantummd.quantumledger.service.command;
 
 import com.quantummd.quantumledger.dto.IncomingMessageDTO;
-import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.ProfileService;
 import com.quantummd.quantumledger.service.ProfileService.ProfileResponse;
 import com.quantummd.quantumledger.service.ProfileService.ProfileUpdate;
@@ -49,7 +48,7 @@ public class ProfileCommand implements ChatCommand {
         try {
             System.out.println("[ProfileCommand] show profile started");
             ProfileResponse profile = profileService.getProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId()
             );
 
@@ -114,7 +113,7 @@ public class ProfileCommand implements ChatCommand {
 
         try {
             profileService.configureInitialProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId(),
                     cleanedText(parts[0]),
                     parseInteger(parts[1]),
@@ -141,7 +140,7 @@ public class ProfileCommand implements ChatCommand {
 
         try {
             profileService.updateProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(cleanedText(raw), null, null, null)
             );
@@ -163,7 +162,7 @@ public class ProfileCommand implements ChatCommand {
         try {
             periodStartDay = parseInteger(raw);
             profileService.updateProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, periodStartDay, null, null)
             );
@@ -188,7 +187,7 @@ public class ProfileCommand implements ChatCommand {
         try {
             monthlyBudget = parseAmount(raw);
             profileService.updateProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, null, monthlyBudget, null)
             );
@@ -213,7 +212,7 @@ public class ProfileCommand implements ChatCommand {
         try {
             savingsFloor = parseAmount(raw);
             profileService.updateProfile(
-                    Channel.valueOf(incoming.channel()),
+                    incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, null, null, savingsFloor)
             );

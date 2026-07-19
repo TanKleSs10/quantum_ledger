@@ -1,4 +1,6 @@
 package com.quantummd.quantumledger.service.event;
 
-public record StartRequestedEvent(String channel, String externalUserId) implements InternalEvent<String> {
+import com.quantummd.quantumledger.entity.Channel;
+
+public record StartRequestedEvent(Channel channel, String externalUserId) implements InternalEvent<String> {
 }

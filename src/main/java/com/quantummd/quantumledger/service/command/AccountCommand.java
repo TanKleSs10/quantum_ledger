@@ -108,7 +108,7 @@ public class AccountCommand implements ChatCommand {
             return "Tipo de cuenta inválido. Usa: efectivo, debito, ahorro, nomina o credito.";
         }
 
-        Channel channel = Channel.valueOf(in.channel());
+        Channel channel = in.channel();
 
         try {
             accountService.createAccount(
@@ -130,7 +130,7 @@ public class AccountCommand implements ChatCommand {
 
     private String showAccounts(IncomingMessageDTO in){
         System.out.println("[AccountCommand] list accounts started");
-        Channel channel = Channel.valueOf(in.channel());
+        Channel channel = in.channel();
         List<Account> accounts;
 
         try {
@@ -172,7 +172,7 @@ public class AccountCommand implements ChatCommand {
                 continue;
             }
 
-            if (display.length() > 0) {
+            if (!display.isEmpty()) {
                 display.append(" ");
             }
 
@@ -201,7 +201,7 @@ public class AccountCommand implements ChatCommand {
             return "Dime qué cuenta quieres eliminar. Ejemplo: /cuenta eliminar efectivo";
         }
 
-        Channel channel = Channel.valueOf(in.channel());
+        Channel channel = in.channel();
 
         try {
             accountService.deactivateAccount(channel, in.externalUserId(), alias);
