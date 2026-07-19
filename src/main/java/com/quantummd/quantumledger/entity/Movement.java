@@ -14,9 +14,9 @@ public class Movement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "financial_profile_id")
+    private FinancialProfile financialProfile;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "account_id", nullable = false)
@@ -79,12 +79,12 @@ public class Movement {
         this.id = id;
     }
 
-    public User getUser() {
-        return user;
+    public FinancialProfile getFinancialProfile() {
+        return financialProfile;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public void setFinancialProfile(FinancialProfile financialProfile) {
+        this.financialProfile = financialProfile;
     }
 
     public Account getAccount() {

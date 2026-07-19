@@ -3,6 +3,7 @@ package com.quantummd.quantumledger.service;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
 import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.AccountRepository;
@@ -28,10 +29,10 @@ class AccountServiceTest {
 
     @Test
     void createAccountPersistsAccountForChannelUser() {
-        User user = new User();
+        FinancialProfile profile = profileFor(new User());
         when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(user)));
-        when(accountRepository.existsByUserAndAlias(user, "nu tdc")).thenReturn(false);
+                .thenReturn(Optional.of(identityFor(profile)));
+        when(accountRepository.existsByFinancialProfileAndAlias(profile, "nu tdc")).thenReturn(false);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Account account = accountService.createAccount(
@@ -43,7 +44,7 @@ class AccountServiceTest {
                 BigDecimal.valueOf(10000)
         );
 
-        assertThat(account.getUser()).isSameAs(user);
+        assertThat(account.getFinancialProfile()).isSameAs(profile);
         assertThat(account.getAlias()).isEqualTo("nu tdc");
         assertThat(account.getAccountType()).isEqualTo(AccountType.CREDITO);
         assertThat(account.getLastFourDigits()).isEqualTo("1234");
@@ -54,10 +55,10 @@ class AccountServiceTest {
 
     @Test
     void createAccountRejectsDuplicatedAliasForSameUser() {
-        User user = new User();
+        FinancialProfile profile = profileFor(new User());
         when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(user)));
-        when(accountRepository.existsByUserAndAlias(user, "efectivo")).thenReturn(true);
+                .thenReturn(Optional.of(identityFor(profile)));
+        when(accountRepository.existsByFinancialProfileAndAlias(profile, "efectivo")).thenReturn(true);
 
         assertThatThrownBy(() -> accountService.createAccount(
                 Channel.TELEGRAM,
@@ -72,12 +73,12 @@ class AccountServiceTest {
 
     @Test
     void listActiveAccountsReturnsOnlyActiveAccountsForChannelUser() {
-        User user = new User();
+        FinancialProfile profile = profileFor(new User());
         Account account = new Account();
         account.setAlias("efectivo");
         when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(user)));
-        when(accountRepository.findByUserAndActiveTrueOrderByAliasAsc(user)).thenReturn(List.of(account));
+                .thenReturn(Optional.of(identityFor(profile)));
+        when(accountRepository.findByFinancialProfileAndActiveTrueOrderByAliasAsc(profile)).thenReturn(List.of(account));
 
         List<Account> accounts = accountService.listActiveAccounts(Channel.TELEGRAM, "123");
 
@@ -86,13 +87,13 @@ class AccountServiceTest {
 
     @Test
     void deactivateAccountMarksAccountInactive() {
-        User user = new User();
+        FinancialProfile profile = profileFor(new User());
         Account account = new Account();
         account.setAlias("bbva");
         account.setActive(true);
         when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(user)));
-        when(accountRepository.findByUserAndAlias(user, "bbva")).thenReturn(Optional.of(account));
+                .thenReturn(Optional.of(identityFor(profile)));
+        when(accountRepository.findByFinancialProfileAndAlias(profile, "bbva")).thenReturn(Optional.of(account));
 
         Account deactivated = accountService.deactivateAccount(Channel.TELEGRAM, "123", "BBVA");
 
@@ -100,9 +101,17 @@ class AccountServiceTest {
         assertThat(account.isActive()).isFalse();
     }
 
-    private UserChannelIdentity identityFor(User user) {
+    private FinancialProfile profileFor(User user) {
+        FinancialProfile profile = new FinancialProfile();
+        profile.setUser(user);
+
+        return profile;
+    }
+
+    private UserChannelIdentity identityFor(FinancialProfile profile) {
         UserChannelIdentity identity = new UserChannelIdentity();
-        identity.setUser(user);
+        identity.setUser(profile.getUser());
+        identity.setActiveProfile(profile);
         identity.setChannel(Channel.TELEGRAM);
         identity.setExternalId("123");
 

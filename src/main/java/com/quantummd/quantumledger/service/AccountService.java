@@ -3,7 +3,7 @@ package com.quantummd.quantumledger.service;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
 import com.quantummd.quantumledger.entity.Channel;
-import com.quantummd.quantumledger.entity.User;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.AccountRepository;
 import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
@@ -40,18 +40,18 @@ public class AccountService {
                 + channel
                 + ", externalId=" + externalId
                 + ", alias='" + alias + "'");
-        User user = findUser(channel, externalId);
+        FinancialProfile profile = findActiveProfile(channel, externalId);
         String normalizedAlias = requireAlias(alias);
 
-        if (accountRepository.existsByUserAndAlias(user, normalizedAlias)) {
-            System.out.println("[AccountService] duplicate account alias: userId="
-                    + user.getId()
+        if (accountRepository.existsByFinancialProfileAndAlias(profile, normalizedAlias)) {
+            System.out.println("[AccountService] duplicate account alias: profileId="
+                    + profile.getId()
                     + ", alias='" + normalizedAlias + "'");
             throw new IllegalArgumentException("Ya existe una cuenta con alias: " + normalizedAlias);
         }
 
         Account account = new Account();
-        account.setUser(user);
+        account.setFinancialProfile(profile);
         account.setAlias(normalizedAlias);
         account.setAccountType(requireAccountType(accountType));
         account.setLastFourDigits(lastFourDigits);
@@ -61,7 +61,7 @@ public class AccountService {
         Account savedAccount = accountRepository.save(account);
         System.out.println("[AccountService] account saved: accountId="
                 + savedAccount.getId()
-                + ", userId=" + user.getId()
+                + ", profileId=" + profile.getId()
                 + ", alias='" + savedAccount.getAlias() + "'");
         return savedAccount;
     }
@@ -71,12 +71,12 @@ public class AccountService {
         System.out.println("[AccountService] list active accounts started: channel="
                 + channel
                 + ", externalId=" + externalId);
-        User user = findUser(channel, externalId);
+        FinancialProfile profile = findActiveProfile(channel, externalId);
 
-        List<Account> accounts = accountRepository.findByUserAndActiveTrueOrderByAliasAsc(user);
+        List<Account> accounts = accountRepository.findByFinancialProfileAndActiveTrueOrderByAliasAsc(profile);
         System.out.println("[AccountService] active accounts found="
                 + accounts.size()
-                + ", userId=" + user.getId());
+                + ", profileId=" + profile.getId());
         return accounts;
     }
 
@@ -86,29 +86,33 @@ public class AccountService {
                 + channel
                 + ", externalId=" + externalId
                 + ", alias='" + alias + "'");
-        User user = findUser(channel, externalId);
+        FinancialProfile profile = findActiveProfile(channel, externalId);
         String normalizedAlias = requireAlias(alias);
-        Account account = accountRepository.findByUserAndAlias(user, normalizedAlias)
+        Account account = accountRepository.findByFinancialProfileAndAlias(profile, normalizedAlias)
                 .orElseThrow(() -> new IllegalArgumentException("No existe una cuenta con alias: " + normalizedAlias));
 
         account.setActive(false);
         System.out.println("[AccountService] account deactivated: accountId="
                 + account.getId()
-                + ", userId=" + user.getId()
+                + ", profileId=" + profile.getId()
                 + ", alias='" + normalizedAlias + "'");
 
         return account;
     }
 
-    private User findUser(Channel channel, String externalId) {
-        System.out.println("[AccountService] finding user: channel="
+    private FinancialProfile findActiveProfile(Channel channel, String externalId) {
+        System.out.println("[AccountService] finding active profile: channel="
                 + channel
                 + ", externalId=" + externalId);
         UserChannelIdentity identity = channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
                 .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
+        FinancialProfile profile = identity.getActiveProfile();
+        if (profile == null) {
+            throw new IllegalArgumentException("Primero debes iniciar con /start.");
+        }
 
-        System.out.println("[AccountService] user found: userId=" + identity.getUser().getId());
-        return identity.getUser();
+        System.out.println("[AccountService] active profile found: profileId=" + profile.getId());
+        return profile;
     }
 
     private String requireAlias(String alias) {

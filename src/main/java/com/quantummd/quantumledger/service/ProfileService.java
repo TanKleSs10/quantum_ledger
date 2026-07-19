@@ -1,9 +1,10 @@
 package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.PendingAction;
-import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
+import com.quantummd.quantumledger.repository.FinancialProfileRepository;
 import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.stereotype.Service;
@@ -13,9 +14,14 @@ import java.math.BigDecimal;
 
 @Service
 public class ProfileService {
+    private final FinancialProfileRepository financialProfileRepository;
     private final UserChannelIdentityRepository channelIdentityRepository;
 
-    public ProfileService(UserChannelIdentityRepository channelIdentityRepository) {
+    public ProfileService(
+            FinancialProfileRepository financialProfileRepository,
+            UserChannelIdentityRepository channelIdentityRepository
+    ) {
+        this.financialProfileRepository = financialProfileRepository;
         this.channelIdentityRepository = channelIdentityRepository;
     }
 
@@ -31,20 +37,20 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(Channel channel, String externalId) {
-        System.out.println("[ProfileService] getting profile user: channel="
+        System.out.println("[ProfileService] getting financial profile: channel="
                 + channel
                 + ", externalId=" + externalId);
-        User user = findIdentity(channel, externalId).getUser();
-        System.out.println("[ProfileService] profile user found: userId=" + user.getId());
-        return entityToObject(user);
+        FinancialProfile profile = findActiveProfile(channel, externalId);
+        System.out.println("[ProfileService] financial profile found: profileId=" + profile.getId());
+        return entityToObject(profile);
     }
 
-    private ProfileResponse entityToObject(User user) {
+    private ProfileResponse entityToObject(FinancialProfile profile) {
         return new ProfileResponse(
-                user.getName(),
-                user.getPeriodStartDay(),
-                user.getMonthlyBudget(),
-                user.getSavingsFloor()
+                profile.getName(),
+                profile.getPeriodStartDay(),
+                profile.getMonthlyBudget(),
+                profile.getSavingsFloor()
         );
     }
 
@@ -54,9 +60,10 @@ public class ProfileService {
                 + channel
                 + ", externalId=" + externalId);
         UserChannelIdentity identity = findIdentity(channel, externalId);
+        FinancialProfile profile = findActiveProfile(identity);
 
-        updateProfile(identity, update);
-        System.out.println("[ProfileService] profile updated: userId=" + identity.getUser().getId());
+        updateProfile(profile, update);
+        System.out.println("[ProfileService] profile updated: profileId=" + profile.getId());
     }
 
     @Transactional
@@ -72,35 +79,48 @@ public class ProfileService {
                 + channel
                 + ", externalId=" + externalId);
         UserChannelIdentity identity = findIdentity(channel, externalId);
+        FinancialProfile profile = findActiveProfile(identity);
 
-        updateProfile(identity, new ProfileUpdate(
+        updateProfile(profile, new ProfileUpdate(
                 name,
                 periodStartDay,
                 monthlyBudget,
                 savingsFloor
         ));
         identity.setPendingAction(null);
-        System.out.println("[ProfileService] initial profile configured: userId=" + identity.getUser().getId());
+        System.out.println("[ProfileService] initial profile configured: profileId=" + profile.getId());
     }
 
-    private void updateProfile(UserChannelIdentity identity, ProfileUpdate update) {
-        User user = identity.getUser();
-
+    private void updateProfile(FinancialProfile profile, ProfileUpdate update) {
         if (update.name() != null) {
-            user.setName(requireName(update.name()));
+            profile.setName(requireName(update.name()));
         }
 
         if (update.periodStartDay() != null) {
-            user.setPeriodStartDay(requirePeriodStartDay(update.periodStartDay()));
+            profile.setPeriodStartDay(requirePeriodStartDay(update.periodStartDay()));
         }
 
         if (update.monthlyBudget() != null) {
-            user.setMonthlyBudget(requireNonNegative(update.monthlyBudget(), "El presupuesto mensual debe ser mayor o igual a cero."));
+            profile.setMonthlyBudget(requireNonNegative(update.monthlyBudget(), "El presupuesto mensual debe ser mayor o igual a cero."));
         }
 
         if (update.savingsFloor() != null) {
-            user.setSavingsFloor(requireNonNegative(update.savingsFloor(), "El ahorro debe ser mayor o igual a cero."));
+            profile.setSavingsFloor(requireNonNegative(update.savingsFloor(), "El ahorro debe ser mayor o igual a cero."));
         }
+    }
+
+    private FinancialProfile findActiveProfile(Channel channel, String externalId) {
+        return findActiveProfile(findIdentity(channel, externalId));
+    }
+
+    private FinancialProfile findActiveProfile(UserChannelIdentity identity) {
+        FinancialProfile profile = identity.getActiveProfile();
+        if (profile == null) {
+            throw new IllegalArgumentException("Primero debes iniciar con /start.");
+        }
+
+        return financialProfileRepository.findByIdAndUser(profile.getId(), identity.getUser())
+                .orElseThrow(() -> new IllegalArgumentException("El perfil financiero activo no está autorizado para este usuario."));
     }
 
     private UserChannelIdentity findIdentity(Channel channel, String externalId) {

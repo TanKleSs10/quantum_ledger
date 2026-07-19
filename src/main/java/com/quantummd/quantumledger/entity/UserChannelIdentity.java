@@ -18,6 +18,10 @@ public class UserChannelIdentity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "active_profile_id")
+    private FinancialProfile activeProfile;
+
     @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private Channel channel;
@@ -52,6 +56,14 @@ public class UserChannelIdentity {
 
     public void setUser(User user) {
         this.user = user;
+    }
+
+    public FinancialProfile getActiveProfile() {
+        return activeProfile;
+    }
+
+    public void setActiveProfile(FinancialProfile activeProfile) {
+        this.activeProfile = activeProfile;
     }
 
     public Channel getChannel() {

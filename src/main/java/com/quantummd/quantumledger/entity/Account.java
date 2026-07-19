@@ -9,16 +9,16 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "accounts",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "alias"})
+        uniqueConstraints = @UniqueConstraint(columnNames = {"financial_profile_id", "alias"})
 )
 public class Account {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "financial_profile_id")
+    private FinancialProfile financialProfile;
 
     @Column(nullable = false, length = 50)
     private String alias;
@@ -62,12 +62,12 @@ public class Account {
         this.id = id;
     }
 
-    public User getUser() {
-        return user;
+    public FinancialProfile getFinancialProfile() {
+        return financialProfile;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public void setFinancialProfile(FinancialProfile financialProfile) {
+        this.financialProfile = financialProfile;
     }
 
     public String getAlias() {
