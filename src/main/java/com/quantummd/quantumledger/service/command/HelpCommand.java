@@ -20,13 +20,16 @@ public class HelpCommand implements ChatCommand {
                 /ayuda - Muestra esta guía.
                 /perfil - Ver y ajustar nombre, corte, presupuesto y ahorro.
                 /cuenta - Administra tus cuentas.
+                /gastos - Muestra tus últimos gastos.
 
                 Para ver los subcomandos disponibles, usa:
                 /perfil ayuda
                 /cuenta ayuda
 
+                Puedes pedir más movimientos con:
+                /gastos 20
+
                 Próximamente:
-                /gastos - Detalle de movimientos recientes.
                 /resumen - Totales del corte.
                 """;
     }
