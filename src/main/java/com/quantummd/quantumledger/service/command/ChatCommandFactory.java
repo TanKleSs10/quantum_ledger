@@ -14,7 +14,8 @@ public class ChatCommandFactory {
             AccountCommand accountCommand,
             ProfileCommand profileCommand,
             ExpensesCommand expensesCommand,
-            SummaryCommand summaryCommand
+            SummaryCommand summaryCommand,
+            CategorizationCommand categorizationCommand
     ) {
         this.commands = Map.of(
                 "/start", startCommand,
@@ -22,7 +23,8 @@ public class ChatCommandFactory {
                 "/perfil", profileCommand,
                 "/cuenta", accountCommand,
                 "/gastos", expensesCommand,
-                "/resumen", summaryCommand
+                "/resumen", summaryCommand,
+                "/categoria", categorizationCommand
         );
     }
 

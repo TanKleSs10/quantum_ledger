@@ -27,6 +27,10 @@ public class Movement {
     private Category category;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "categorization_status", nullable = false, length = 20)
+    private CategorizationStatus categorizationStatus = CategorizationStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "movement_type", nullable = false, length = 10)
     private MovementType movementType;
 
@@ -101,6 +105,14 @@ public class Movement {
 
     public void setCategory(Category category) {
         this.category = category;
+    }
+
+    public CategorizationStatus getCategorizationStatus() {
+        return categorizationStatus;
+    }
+
+    public void setCategorizationStatus(CategorizationStatus categorizationStatus) {
+        this.categorizationStatus = categorizationStatus;
     }
 
     public MovementType getMovementType() {

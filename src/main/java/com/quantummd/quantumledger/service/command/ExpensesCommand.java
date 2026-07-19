@@ -91,7 +91,9 @@ public class ExpensesCommand implements ChatCommand {
                     .append(" | ")
                     .append(displayText(expense.description()))
                     .append(" | ")
-                    .append(displayText(expense.accountAlias()));
+                    .append(displayText(expense.accountAlias()))
+                    .append(" | ")
+                    .append(displayText(expense.categoryName()));
         }
 
         return message.toString();

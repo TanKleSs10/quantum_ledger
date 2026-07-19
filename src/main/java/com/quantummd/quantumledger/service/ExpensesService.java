@@ -1,6 +1,7 @@
 package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.MovementType;
@@ -89,7 +90,8 @@ public class ExpensesService {
                 movement.getAmount(),
                 movement.getDescription(),
                 movement.getAccount().getAlias(),
-                movement.getCategory() == null ? "Sin categoria" : movement.getCategory().getName()
+                movement.getCategory() == null ? "Pendiente" : movement.getCategory().getName(),
+                movement.getCategorizationStatus()
         );
     }
 
@@ -113,7 +115,8 @@ public class ExpensesService {
             BigDecimal amount,
             String description,
             String accountAlias,
-            String categoryName
+            String categoryName,
+            CategorizationStatus categorizationStatus
     ) {
     }
 

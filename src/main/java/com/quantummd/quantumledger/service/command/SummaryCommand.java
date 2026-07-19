@@ -1,6 +1,7 @@
 package com.quantummd.quantumledger.service.command;
 
 import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.service.ExpensesService;
 import com.quantummd.quantumledger.service.ExpensesService.ExpenseListResponse;
@@ -51,10 +52,14 @@ public class SummaryCommand implements ChatCommand {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Map<String, BigDecimal> totalsByCategory = expenses.stream()
+                .filter(expense -> expense.categorizationStatus() == CategorizationStatus.CONFIRMED)
                 .collect(Collectors.groupingBy(
                         this::categoryName,
                         Collectors.reducing(BigDecimal.ZERO, this::amountOrZero, BigDecimal::add)
                 ));
+        long pendingCount = expenses.stream()
+                .filter(expense -> expense.categorizationStatus() == CategorizationStatus.PENDING)
+                .count();
 
         BigDecimal monthlyBudget = amountOrZero(profile.getMonthlyBudget());
         BigDecimal remainingBudget = monthlyBudget.subtract(total);
@@ -73,9 +78,21 @@ public class SummaryCommand implements ChatCommand {
                 .append("\nAhorro objetivo: $")
                 .append(formatAmount(profile.getSavingsFloor()));
 
+        if (pendingCount > 0) {
+            message.append("\nPendientes de categorizar: ")
+                    .append(pendingCount)
+                    .append("\nCompleta esos gastos con /categoria para que el análisis por categoría sea preciso.");
+        }
+
         if (expenses.isEmpty()) {
             return message
                     .append("\n\nNo encontré gastos registrados en este corte.")
+                    .toString();
+        }
+
+        if (totalsByCategory.isEmpty()) {
+            return message
+                    .append("\n\nTodavía no hay gastos con categoría confirmada en este corte.")
                     .toString();
         }
 
@@ -100,7 +117,7 @@ public class SummaryCommand implements ChatCommand {
 
     private String categoryName(ExpenseResponse expense) {
         return expense.categoryName() == null || expense.categoryName().isBlank()
-                ? "Sin categoria"
+                ? "Pendiente"
                 : expense.categoryName();
     }
 
