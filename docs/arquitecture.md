@@ -54,11 +54,12 @@ public class TelegramWebhookController {
     private final MessageIngestionService ingestionService;
 
     @PostMapping
-    public ResponseEntity<String> receive(@RequestBody TelegramUpdateDTO update) {
-        IncomingMessageDTO dto = new IncomingMessageDTO(
+    public ResponseEntity<String> receive(@RequestBody TelegramDTOs.TelegramUpdateDTO update) {
+        ChatDTOs.IncomingMessageDTO dto = new ChatDTOs.IncomingMessageDTO(
             Channel.TELEGRAM,
             update.getChatId(),
-            update.getText()
+            update.getText(),
+            false
         );
         MovementResultDTO result = ingestionService.process(dto);
         return ResponseEntity.ok(result.getConfirmationMessage());
