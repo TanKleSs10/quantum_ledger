@@ -2,12 +2,9 @@ package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
-import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.User;
-import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.AccountRepository;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -24,20 +21,16 @@ import static org.mockito.Mockito.when;
 class AccountServiceTest {
 
     private final AccountRepository accountRepository = mock(AccountRepository.class);
-    private final UserChannelIdentityRepository channelIdentityRepository = mock(UserChannelIdentityRepository.class);
-    private final AccountService accountService = new AccountService(accountRepository, channelIdentityRepository);
+    private final AccountService accountService = new AccountService(accountRepository);
 
     @Test
-    void createAccountPersistsAccountForChannelUser() {
+    void createAccountPersistsAccountForProfile() {
         FinancialProfile profile = profileFor(new User());
-        when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(profile)));
         when(accountRepository.existsByFinancialProfileAndAlias(profile, "nu tdc")).thenReturn(false);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Account account = accountService.createAccount(
-                Channel.TELEGRAM,
-                "123",
+                profile,
                 "NU TDC",
                 AccountType.CREDITO,
                 "1234",
@@ -56,13 +49,10 @@ class AccountServiceTest {
     @Test
     void createAccountRejectsDuplicatedAliasForSameUser() {
         FinancialProfile profile = profileFor(new User());
-        when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(profile)));
         when(accountRepository.existsByFinancialProfileAndAlias(profile, "efectivo")).thenReturn(true);
 
         assertThatThrownBy(() -> accountService.createAccount(
-                Channel.TELEGRAM,
-                "123",
+                profile,
                 "Efectivo",
                 AccountType.EFECTIVO,
                 null,
@@ -76,11 +66,9 @@ class AccountServiceTest {
         FinancialProfile profile = profileFor(new User());
         Account account = new Account();
         account.setAlias("efectivo");
-        when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(profile)));
         when(accountRepository.findByFinancialProfileAndActiveTrueOrderByAliasAsc(profile)).thenReturn(List.of(account));
 
-        List<Account> accounts = accountService.listActiveAccounts(Channel.TELEGRAM, "123");
+        List<Account> accounts = accountService.listActiveAccounts(profile);
 
         assertThat(accounts).containsExactly(account);
     }
@@ -91,11 +79,9 @@ class AccountServiceTest {
         Account account = new Account();
         account.setAlias("bbva");
         account.setActive(true);
-        when(channelIdentityRepository.findByChannelAndExternalId(Channel.TELEGRAM, "123"))
-                .thenReturn(Optional.of(identityFor(profile)));
         when(accountRepository.findByFinancialProfileAndAlias(profile, "bbva")).thenReturn(Optional.of(account));
 
-        Account deactivated = accountService.deactivateAccount(Channel.TELEGRAM, "123", "BBVA");
+        Account deactivated = accountService.deactivateAccount(profile, "BBVA");
 
         assertThat(deactivated).isSameAs(account);
         assertThat(account.isActive()).isFalse();
@@ -106,15 +92,5 @@ class AccountServiceTest {
         profile.setUser(user);
 
         return profile;
-    }
-
-    private UserChannelIdentity identityFor(FinancialProfile profile) {
-        UserChannelIdentity identity = new UserChannelIdentity();
-        identity.setUser(profile.getUser());
-        identity.setActiveProfile(profile);
-        identity.setChannel(Channel.TELEGRAM);
-        identity.setExternalId("123");
-
-        return identity;
     }
 }

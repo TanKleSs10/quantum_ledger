@@ -1,6 +1,6 @@
 package com.quantummd.quantumledger.service.inbound;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.MessageRouterService;
 import org.junit.jupiter.api.Test;

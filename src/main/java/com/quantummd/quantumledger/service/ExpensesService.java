@@ -1,19 +1,18 @@
 package com.quantummd.quantumledger.service;
 
-import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpensePeriod;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.MovementType;
-import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.MovementRepository;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -21,14 +20,9 @@ import java.util.List;
 @Service
 public class ExpensesService {
     private final MovementRepository movementRepository;
-    private final UserChannelIdentityRepository channelIdentityRepository;
 
-    public ExpensesService(
-            MovementRepository movementRepository,
-            UserChannelIdentityRepository channelIdentityRepository
-    ) {
+    public ExpensesService(MovementRepository movementRepository) {
         this.movementRepository = movementRepository;
-        this.channelIdentityRepository = channelIdentityRepository;
     }
 
     @Transactional(readOnly = true)
@@ -93,42 +87,5 @@ public class ExpensesService {
                 movement.getCategory() == null ? "Pendiente" : movement.getCategory().getName(),
                 movement.getCategorizationStatus()
         );
-    }
-
-    public FinancialProfile findActiveProfile(Channel channel, String externalId) {
-        System.out.println("[ExpensesService] finding active profile: channel="
-                + channel
-                + ", externalId=" + externalId);
-        UserChannelIdentity identity = channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
-        FinancialProfile profile = identity.getActiveProfile();
-        if (profile == null) {
-            throw new IllegalArgumentException("Primero debes iniciar con /start.");
-        }
-
-        System.out.println("[ExpensesService] active profile found: profileId=" + profile.getId());
-        return profile;
-    }
-
-    public record ExpenseResponse(
-            LocalDate movementDate,
-            BigDecimal amount,
-            String description,
-            String accountAlias,
-            String categoryName,
-            CategorizationStatus categorizationStatus
-    ) {
-    }
-
-    public record ExpenseListResponse(
-            ExpensePeriod period,
-            List<ExpenseResponse> expenses
-    ) {
-    }
-
-    public record ExpensePeriod(
-            LocalDate startDate,
-            LocalDate endDate
-    ) {
     }
 }

@@ -31,53 +31,57 @@ public class LoginService {
         this.channelIdentityRepository = channelIdentityRepository;
     }
 
+    @Transactional(readOnly = true)
+    public Optional<UserChannelIdentity> findIdentity(Channel channel, String externalId) {
+        return channelIdentityRepository.findByChannelAndExternalId(channel, externalId);
+    }
+
     @Transactional
-    public LoginResult loginOrRegister(Channel channel, String externalId) {
-        System.out.println("[LoginService] loginOrRegister started: channel="
-                + channel
-                + ", externalId=" + externalId);
-        Optional<UserChannelIdentity> existing = channelIdentityRepository.findByChannelAndExternalId(channel, externalId);
-
-        if (existing.isPresent()) {
-            UserChannelIdentity identity = existing.get();
-            ensureActiveProfile(identity);
-            System.out.println("[LoginService] existing user found: userId=" + identity.getUser().getId());
-            return new LoginResult(identity.getUser(), false);
-        }
-
-        System.out.println("[LoginService] creating new user for channel identity");
+    public User createUser() {
+        System.out.println("[LoginService] creating new user");
         User newUser = new User();
-        userRepository.save(newUser);
-        System.out.println("[LoginService] new user saved: userId=" + newUser.getId());
+        User savedUser = userRepository.save(newUser);
+        System.out.println("[LoginService] new user saved: userId=" + savedUser.getId());
+        return savedUser;
+    }
 
-        FinancialProfile defaultProfile = createDefaultProfile(newUser);
-
+    @Transactional
+    public UserChannelIdentity createIdentity(
+            User user,
+            FinancialProfile activeProfile,
+            Channel channel,
+            String externalId,
+            PendingAction pendingAction
+    ) {
+        System.out.println("[LoginService] creating channel identity: userId="
+                + user.getId()
+                + ", channel=" + channel
+                + ", externalId=" + externalId);
         UserChannelIdentity identity = new UserChannelIdentity();
-        identity.setUser(newUser);
-        identity.setActiveProfile(defaultProfile);
+        identity.setUser(user);
+        identity.setActiveProfile(activeProfile);
         identity.setChannel(channel);
         identity.setExternalId(externalId);
-        identity.setPendingAction(PendingAction.INITIAL_PROFILE_SETUP);
-        channelIdentityRepository.save(identity);
+        identity.setPendingAction(pendingAction);
+        UserChannelIdentity savedIdentity = channelIdentityRepository.save(identity);
         System.out.println("[LoginService] channel identity saved with pendingAction="
-                + identity.getPendingAction());
-
-        return new LoginResult(newUser, true);
+                + savedIdentity.getPendingAction());
+        return savedIdentity;
     }
 
-    private void ensureActiveProfile(UserChannelIdentity identity) {
-        if (identity.getActiveProfile() != null) {
-            return;
-        }
-
-        FinancialProfile defaultProfile = financialProfileRepository
-                .findFirstByUserAndActiveTrueOrderByCreatedAtAsc(identity.getUser())
-                .orElseGet(() -> createDefaultProfile(identity.getUser()));
-        identity.setActiveProfile(defaultProfile);
-        System.out.println("[LoginService] active financial profile assigned: profileId=" + defaultProfile.getId());
+    @Transactional
+    public void assignActiveProfile(UserChannelIdentity identity, FinancialProfile profile) {
+        identity.setActiveProfile(profile);
+        System.out.println("[LoginService] active financial profile assigned: profileId=" + profile.getId());
     }
 
-    private FinancialProfile createDefaultProfile(User user) {
+    @Transactional(readOnly = true)
+    public Optional<FinancialProfile> findFirstActiveProfile(User user) {
+        return financialProfileRepository.findFirstByUserAndActiveTrueOrderByCreatedAtAsc(user);
+    }
+
+    @Transactional
+    public FinancialProfile createDefaultProfile(User user) {
         FinancialProfile profile = new FinancialProfile();
         profile.setUser(user);
         profile.setMonthlyBudget(BigDecimal.ZERO);

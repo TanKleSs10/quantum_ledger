@@ -1,18 +1,21 @@
 package com.quantummd.quantumledger.service.event;
 
-import com.quantummd.quantumledger.service.LoginResult;
-import com.quantummd.quantumledger.service.LoginService;
-import com.quantummd.quantumledger.service.ProfileService;
+import com.quantummd.quantumledger.dto.AuthDTOs.LoginResult;
+import com.quantummd.quantumledger.usecase.LoginOrRegisterUseCase;
+import com.quantummd.quantumledger.usecase.ProfileUseCase;
 import org.springframework.stereotype.Component;
 
 @Component
 public class StartRequestedEventHandler implements InternalEventHandler<StartRequestedEvent, String> {
-    private final LoginService loginService;
-    private final ProfileService profileService;
+    private final LoginOrRegisterUseCase loginOrRegisterUseCase;
+    private final ProfileUseCase profileUseCase;
 
-    public StartRequestedEventHandler(LoginService loginService, ProfileService profileService) {
-        this.loginService = loginService;
-        this.profileService = profileService;
+    public StartRequestedEventHandler(
+            LoginOrRegisterUseCase loginOrRegisterUseCase,
+            ProfileUseCase profileUseCase
+    ) {
+        this.loginOrRegisterUseCase = loginOrRegisterUseCase;
+        this.profileUseCase = profileUseCase;
     }
 
     @Override
@@ -25,7 +28,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         System.out.println("[StartRequestedEventHandler] handling start request: channel="
                 + event.channel()
                 + ", externalUserId=" + event.externalUserId());
-        LoginResult result = loginService.loginOrRegister(event.channel(), event.externalUserId());
+        LoginResult result = loginOrRegisterUseCase.loginOrRegister(event.channel(), event.externalUserId());
 
         if (result.isNewUser()) {
             System.out.println("[StartRequestedEventHandler] new user start response");
@@ -40,7 +43,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
                 """;
         }
 
-        if (profileService.hasPendingInitialSetup(event.channel(), event.externalUserId())) {
+        if (profileUseCase.hasPendingInitialSetup(event.channel(), event.externalUserId())) {
             System.out.println("[StartRequestedEventHandler] pending profile setup response");
             return """
                 Continuemos con tu configuración inicial.

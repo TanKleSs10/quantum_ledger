@@ -1,5 +1,6 @@
 package com.quantummd.quantumledger.service.command;
 
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -37,7 +38,7 @@ public class ChatCommandFactory {
         return command;
     }
 
-    private String unknownCommand(com.quantummd.quantumledger.dto.IncomingMessageDTO incoming) {
+    private String unknownCommand(IncomingMessageDTO incoming) {
         System.out.println("[ChatCommandFactory] unknown command received. rawText='" + incoming.rawText() + "'");
         return "No reconozco ese comando. Usa /ayuda para ver las opciones disponibles.";
     }

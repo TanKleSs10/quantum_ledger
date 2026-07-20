@@ -2,45 +2,35 @@ package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
-import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.entity.FinancialProfile;
-import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.AccountRepository;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AccountService {
     private final AccountRepository accountRepository;
-    private final UserChannelIdentityRepository channelIdentityRepository;
 
-    public AccountService(
-            AccountRepository accountRepository,
-            UserChannelIdentityRepository channelIdentityRepository
-    ) {
+    public AccountService(AccountRepository accountRepository) {
         this.accountRepository = accountRepository;
-        this.channelIdentityRepository = channelIdentityRepository;
     }
 
     @Transactional
     public Account createAccount(
-            Channel channel,
-            String externalId,
+            FinancialProfile profile,
             String alias,
             AccountType accountType,
             String lastFourDigits,
             BigDecimal creditLimit
     ) {
-        System.out.println("[AccountService] create account started: channel="
-                + channel
-                + ", externalId=" + externalId
+        System.out.println("[AccountService] create account started: profileId="
+                + profile.getId()
                 + ", alias='" + alias + "'");
-        FinancialProfile profile = findActiveProfile(channel, externalId);
         String normalizedAlias = requireAlias(alias);
 
         if (accountRepository.existsByFinancialProfileAndAlias(profile, normalizedAlias)) {
@@ -67,12 +57,8 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public List<Account> listActiveAccounts(Channel channel, String externalId) {
-        System.out.println("[AccountService] list active accounts started: channel="
-                + channel
-                + ", externalId=" + externalId);
-        FinancialProfile profile = findActiveProfile(channel, externalId);
-
+    public List<Account> listActiveAccounts(FinancialProfile profile) {
+        System.out.println("[AccountService] list active accounts started: profileId=" + profile.getId());
         List<Account> accounts = accountRepository.findByFinancialProfileAndActiveTrueOrderByAliasAsc(profile);
         System.out.println("[AccountService] active accounts found="
                 + accounts.size()
@@ -81,12 +67,10 @@ public class AccountService {
     }
 
     @Transactional
-    public Account deactivateAccount(Channel channel, String externalId, String alias) {
-        System.out.println("[AccountService] deactivate account started: channel="
-                + channel
-                + ", externalId=" + externalId
+    public Account deactivateAccount(FinancialProfile profile, String alias) {
+        System.out.println("[AccountService] deactivate account started: profileId="
+                + profile.getId()
                 + ", alias='" + alias + "'");
-        FinancialProfile profile = findActiveProfile(channel, externalId);
         String normalizedAlias = requireAlias(alias);
         Account account = accountRepository.findByFinancialProfileAndAlias(profile, normalizedAlias)
                 .orElseThrow(() -> new IllegalArgumentException("No existe una cuenta con alias: " + normalizedAlias));
@@ -100,19 +84,9 @@ public class AccountService {
         return account;
     }
 
-    private FinancialProfile findActiveProfile(Channel channel, String externalId) {
-        System.out.println("[AccountService] finding active profile: channel="
-                + channel
-                + ", externalId=" + externalId);
-        UserChannelIdentity identity = channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
-        FinancialProfile profile = identity.getActiveProfile();
-        if (profile == null) {
-            throw new IllegalArgumentException("Primero debes iniciar con /start.");
-        }
-
-        System.out.println("[AccountService] active profile found: profileId=" + profile.getId());
-        return profile;
+    @Transactional(readOnly = true)
+    public Optional<Account> findByAlias(FinancialProfile profile, String alias) {
+        return accountRepository.findByFinancialProfileAndAlias(profile, requireAlias(alias));
     }
 
     private String requireAlias(String alias) {

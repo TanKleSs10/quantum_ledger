@@ -1,11 +1,9 @@
 package com.quantummd.quantumledger.service.command;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
-import com.quantummd.quantumledger.entity.FinancialProfile;
-import com.quantummd.quantumledger.service.ExpensesService;
-import com.quantummd.quantumledger.service.ExpensesService.ExpenseListResponse;
-import com.quantummd.quantumledger.service.ExpensesService.ExpensePeriod;
-import com.quantummd.quantumledger.service.ExpensesService.ExpenseResponse;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
+import com.quantummd.quantumledger.usecase.ExpensesUseCase;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,10 +14,10 @@ public class ExpensesCommand implements ChatCommand {
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 50;
 
-    private final ExpensesService expensesService;
+    private final ExpensesUseCase expensesUseCase;
 
-    public ExpensesCommand(ExpensesService expensesService) {
-        this.expensesService = expensesService;
+    public ExpensesCommand(ExpensesUseCase expensesUseCase) {
+        this.expensesUseCase = expensesUseCase;
     }
 
     @Override
@@ -33,12 +31,11 @@ public class ExpensesCommand implements ChatCommand {
         int limit;
         try {
             limit = parseLimit(raw);
-            FinancialProfile profile = expensesService.findActiveProfile(
+            ExpenseListResponse expenses = expensesUseCase.listCurrentPeriodExpenses(
                     incoming.channel(),
-                    incoming.externalUserId()
+                    incoming.externalUserId(),
+                    limit
             );
-            ExpensePeriod period = expensesService.currentPeriod(profile);
-            ExpenseListResponse expenses = expensesService.listExpensesByPeriod(profile, period, limit);
 
             return formatExpenses(expenses, limit);
         } catch (NumberFormatException exception) {

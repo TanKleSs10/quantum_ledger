@@ -1,15 +1,17 @@
 package com.quantummd.quantumledger.service;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.service.command.ChatCommandFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class MessageRouterService {
     private final ChatCommandFactory commandFactory;
+    private final MovementInputService movementInputService;
 
-    public MessageRouterService(ChatCommandFactory commandFactory) {
+    public MessageRouterService(ChatCommandFactory commandFactory, MovementInputService movementInputService) {
         this.commandFactory = commandFactory;
+        this.movementInputService = movementInputService;
     }
 
     public String route(IncomingMessageDTO in) {
@@ -33,7 +35,7 @@ public class MessageRouterService {
             return response;
         }
 
-        System.out.println("[MessageRouterService] plain text received. Returning text='" + text + "'");
-        return text;
+        System.out.println("[MessageRouterService] plain text received. Delegating to movement input.");
+        return movementInputService.handle(in);
     }
 }

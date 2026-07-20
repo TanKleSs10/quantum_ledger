@@ -1,6 +1,6 @@
 package com.quantummd.quantumledger.service.command;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.service.event.InternalEventBus;
 import com.quantummd.quantumledger.service.event.StartRequestedEvent;
 import org.springframework.stereotype.Component;

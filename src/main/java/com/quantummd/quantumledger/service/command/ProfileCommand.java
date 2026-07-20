@@ -1,9 +1,9 @@
 package com.quantummd.quantumledger.service.command;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
-import com.quantummd.quantumledger.service.ProfileService;
-import com.quantummd.quantumledger.service.ProfileService.ProfileResponse;
-import com.quantummd.quantumledger.service.ProfileService.ProfileUpdate;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileResponse;
+import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileUpdate;
+import com.quantummd.quantumledger.usecase.ProfileUseCase;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -11,10 +11,10 @@ import java.util.Locale;
 
 @Component
 public class ProfileCommand implements ChatCommand {
-    private final ProfileService profileService;
+    private final ProfileUseCase profileUseCase;
 
-    public ProfileCommand(ProfileService profileService) {
-        this.profileService = profileService;
+    public ProfileCommand(ProfileUseCase profileUseCase) {
+        this.profileUseCase = profileUseCase;
     }
 
     @Override
@@ -47,7 +47,7 @@ public class ProfileCommand implements ChatCommand {
     private String showProfile(IncomingMessageDTO incoming) {
         try {
             System.out.println("[ProfileCommand] show profile started");
-            ProfileResponse profile = profileService.getProfile(
+            ProfileResponse profile = profileUseCase.getProfile(
                     incoming.channel(),
                     incoming.externalUserId()
             );
@@ -112,7 +112,7 @@ public class ProfileCommand implements ChatCommand {
         }
 
         try {
-            profileService.configureInitialProfile(
+            profileUseCase.configureInitialProfile(
                     incoming.channel(),
                     incoming.externalUserId(),
                     cleanedText(parts[0]),
@@ -139,7 +139,7 @@ public class ProfileCommand implements ChatCommand {
         }
 
         try {
-            profileService.updateProfile(
+            profileUseCase.updateProfile(
                     incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(cleanedText(raw), null, null, null)
@@ -161,7 +161,7 @@ public class ProfileCommand implements ChatCommand {
         Integer periodStartDay;
         try {
             periodStartDay = parseInteger(raw);
-            profileService.updateProfile(
+            profileUseCase.updateProfile(
                     incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, periodStartDay, null, null)
@@ -186,7 +186,7 @@ public class ProfileCommand implements ChatCommand {
         BigDecimal monthlyBudget;
         try {
             monthlyBudget = parseAmount(raw);
-            profileService.updateProfile(
+            profileUseCase.updateProfile(
                     incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, null, monthlyBudget, null)
@@ -211,7 +211,7 @@ public class ProfileCommand implements ChatCommand {
         BigDecimal savingsFloor;
         try {
             savingsFloor = parseAmount(raw);
-            profileService.updateProfile(
+            profileUseCase.updateProfile(
                     incoming.channel(),
                     incoming.externalUserId(),
                     new ProfileUpdate(null, null, null, savingsFloor)

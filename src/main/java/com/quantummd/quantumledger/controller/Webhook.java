@@ -1,7 +1,7 @@
 package com.quantummd.quantumledger.controller;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
-import com.quantummd.quantumledger.dto.TelegramUpdateDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramUpdateDTO;
 import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.inbound.ChatInboundService;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;

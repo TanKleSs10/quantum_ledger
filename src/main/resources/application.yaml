@@ -15,6 +15,11 @@ spring:
         format_sql: true
   jackson:
     property-naming-strategy: SNAKE_CASE
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        model: gpt-5.6-luna
 
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN}

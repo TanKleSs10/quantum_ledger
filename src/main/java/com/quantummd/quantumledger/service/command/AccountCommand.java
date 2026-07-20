@@ -1,11 +1,11 @@
 package com.quantummd.quantumledger.service.command;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
 import com.quantummd.quantumledger.entity.Channel;
-import com.quantummd.quantumledger.service.AccountService;
 import com.quantummd.quantumledger.support.TextNormalizers;
+import com.quantummd.quantumledger.usecase.AccountUseCase;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -14,10 +14,10 @@ import java.util.Locale;
 
 @Component
 public class AccountCommand implements ChatCommand {
-    private final AccountService accountService;
+    private final AccountUseCase accountUseCase;
 
-    public AccountCommand(AccountService accountService) {
-        this.accountService = accountService;
+    public AccountCommand(AccountUseCase accountUseCase) {
+        this.accountUseCase = accountUseCase;
     }
 
     @Override
@@ -111,7 +111,7 @@ public class AccountCommand implements ChatCommand {
         Channel channel = in.channel();
 
         try {
-            accountService.createAccount(
+            accountUseCase.createAccount(
                     channel,
                     in.externalUserId(),
                     alias,
@@ -134,7 +134,7 @@ public class AccountCommand implements ChatCommand {
         List<Account> accounts;
 
         try {
-            accounts = accountService.listActiveAccounts(channel, in.externalUserId());
+            accounts = accountUseCase.listActiveAccounts(channel, in.externalUserId());
         } catch (IllegalArgumentException exception) {
             System.out.println("[AccountCommand] list accounts failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();
@@ -204,7 +204,7 @@ public class AccountCommand implements ChatCommand {
         Channel channel = in.channel();
 
         try {
-            accountService.deactivateAccount(channel, in.externalUserId(), alias);
+            accountUseCase.deactivateAccount(channel, in.externalUserId(), alias);
         } catch (IllegalArgumentException exception) {
             System.out.println("[AccountCommand] delete account failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();

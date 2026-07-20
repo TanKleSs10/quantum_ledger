@@ -1,12 +1,11 @@
 package com.quantummd.quantumledger.service.command;
 
-import com.quantummd.quantumledger.dto.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
+import com.quantummd.quantumledger.dto.ExpenseDTOs.SummaryData;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
-import com.quantummd.quantumledger.entity.FinancialProfile;
-import com.quantummd.quantumledger.service.ExpensesService;
-import com.quantummd.quantumledger.service.ExpensesService.ExpenseListResponse;
-import com.quantummd.quantumledger.service.ExpensesService.ExpensePeriod;
-import com.quantummd.quantumledger.service.ExpensesService.ExpenseResponse;
+import com.quantummd.quantumledger.usecase.ExpensesUseCase;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -18,10 +17,10 @@ import java.util.stream.Collectors;
 @Component
 public class SummaryCommand implements ChatCommand {
 
-    private final ExpensesService expensesService;
+    private final ExpensesUseCase expensesUseCase;
 
-    public SummaryCommand(ExpensesService expensesService) {
-        this.expensesService = expensesService;
+    public SummaryCommand(ExpensesUseCase expensesUseCase) {
+        this.expensesUseCase = expensesUseCase;
     }
 
     @Override
@@ -31,21 +30,20 @@ public class SummaryCommand implements ChatCommand {
                 + ", externalUserId=" + incoming.externalUserId());
 
         try {
-            FinancialProfile profile = expensesService.findActiveProfile(
+            SummaryData summaryData = expensesUseCase.getCurrentPeriodSummaryData(
                     incoming.channel(),
                     incoming.externalUserId()
             );
-            ExpensePeriod period = expensesService.currentPeriod(profile);
-            ExpenseListResponse expensesResponse = expensesService.listExpensesByPeriod(profile, period, null);
 
-            return formatSummary(profile, expensesResponse);
+            return formatSummary(summaryData);
         } catch (IllegalArgumentException exception) {
             System.out.println("[SummaryCommand] summary failed: error='" + exception.getMessage() + "'");
             return exception.getMessage();
         }
     }
 
-    private String formatSummary(FinancialProfile profile, ExpenseListResponse expensesResponse) {
+    private String formatSummary(SummaryData summaryData) {
+        ExpenseListResponse expensesResponse = summaryData.expenses();
         List<ExpenseResponse> expenses = expensesResponse.expenses();
         BigDecimal total = expenses.stream()
                 .map(this::amountOrZero)
@@ -61,7 +59,7 @@ public class SummaryCommand implements ChatCommand {
                 .filter(expense -> expense.categorizationStatus() == CategorizationStatus.PENDING)
                 .count();
 
-        BigDecimal monthlyBudget = amountOrZero(profile.getMonthlyBudget());
+        BigDecimal monthlyBudget = amountOrZero(summaryData.monthlyBudget());
         BigDecimal remainingBudget = monthlyBudget.subtract(total);
 
         StringBuilder message = new StringBuilder("Resumen de tu corte actual")
@@ -76,7 +74,7 @@ public class SummaryCommand implements ChatCommand {
                 .append("\nDisponible del presupuesto: $")
                 .append(formatAmount(remainingBudget))
                 .append("\nAhorro objetivo: $")
-                .append(formatAmount(profile.getSavingsFloor()));
+                .append(formatAmount(summaryData.savingsFloor()));
 
         if (pendingCount > 0) {
             message.append("\nPendientes de categorizar: ")
