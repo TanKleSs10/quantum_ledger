@@ -26,6 +26,8 @@ indica la fase que la necesita.
    plantilla.
 9. Las fotografias y resultados financieros se calculan inicialmente.
 10. Las relaciones obligatorias se protegen en aplicacion y base de datos.
+11. Una linea de importacion confirmable no es un movimiento hasta que se vincula
+    al hecho creado.
 
 ## 3. Fases del esquema
 
@@ -238,6 +240,68 @@ Restricciones:
 - `change_type` distingue `UPDATE` y `VOID`;
 - la representacion fisica del snapshot, columnas o JSON estructurado, se decide en
   el diseno fisico.
+
+### Importacion textual por lote `CORE`
+
+UC-27 requiere conservar una vista previa entre la recepcion del bloque y su
+confirmacion. No usa `MovementDraft`: sus lineas validas ya estan completas y solo
+esperan una confirmacion conjunta.
+
+```mermaid
+erDiagram
+    FINANCIAL_PROFILE ||--o{ MOVEMENT_IMPORT_BATCH : owns
+    USER_CHANNEL_IDENTITY o|--o{ MOVEMENT_IMPORT_BATCH : originated_from
+    MOVEMENT_IMPORT_BATCH ||--|{ MOVEMENT_IMPORT_LINE : contains
+    ACCOUNT o|--o{ MOVEMENT_IMPORT_LINE : source_for
+    ACCOUNT o|--o{ MOVEMENT_IMPORT_LINE : destination_for
+    MOVEMENT o|--o| MOVEMENT_IMPORT_LINE : created_as
+
+    MOVEMENT_IMPORT_BATCH {
+        bigint id PK
+        bigint financial_profile_id FK
+        bigint origin_identity_id FK
+        string public_code
+        string idempotency_key
+        string content_hash
+        string status
+        int total_lines
+        int valid_lines
+        int invalid_lines
+        timestamp expires_at
+        timestamp confirmed_at
+        timestamp created_at
+    }
+
+    MOVEMENT_IMPORT_LINE {
+        bigint id PK
+        bigint import_batch_id FK
+        bigint source_account_id FK
+        bigint destination_account_id FK
+        bigint movement_id FK
+        int line_number
+        string status
+        string movement_type
+        decimal amount
+        date movement_date
+        string description
+        string raw_input
+        string error_code
+    }
+```
+
+Restricciones:
+
+- `public_code` es unico dentro del perfil y permite confirmar el lote;
+- `idempotency_key` identifica el evento externo del canal cuando esta disponible;
+- `content_hash` detecta reenvios recientes, pero no sustituye confirmacion;
+- cada numero de linea es unico dentro del lote;
+- una linea `VALID` contiene todos los datos necesarios y cuentas del mismo perfil;
+- una linea `INVALID` conserva el error, pero nunca referencia un movimiento;
+- una linea `IMPORTED` referencia exactamente un movimiento;
+- el lote `PREVIEW` no participa en movimientos, saldos o resumenes;
+- confirmar de nuevo un lote `COMPLETED` devuelve su resultado sin crear duplicados;
+- la retencion de lineas y texto original debe ser limitada por contener datos
+  financieros.
 
 ## 6. Capturas pendientes y recordatorios
 
@@ -694,6 +758,7 @@ restricciones compuestas cuando sean razonables.
 |Movimiento -> categoria|Global o propiedad del mismo perfil|
 |Draft -> movimiento objetivo|Mismo perfil|
 |Draft -> cuentas|Mismo perfil|
+|ImportBatch -> lineas y cuentas|Mismo perfil del lote|
 |Keyword -> categoria|Categoria disponible para el perfil de la keyword|
 |CategoryBudget -> categoria|Categoria de gasto global o del mismo perfil|
 |Meta -> cuenta|Mismo perfil|
@@ -723,6 +788,15 @@ Nunca se acepta una referencia solo porque su ID existe.
 - solo resuelve drafts `OPEN`;
 - nunca aparece como PK o secreto.
 
+### Lote de importacion
+
+`public_code` usa el mismo alfabeto corto para `/importar [codigo], confirmar`.
+
+- es unico por perfil;
+- solo un lote `PREVIEW` puede confirmarse;
+- no concede acceso sin identidad y perfil autorizados;
+- una colision se resuelve antes de responder al usuario.
+
 ## 14. Estados y eliminacion
 
 |Entidad|Estados|Politica|
@@ -731,6 +805,8 @@ Nunca se acepta una referencia solo porque su ID existe.
 |Account|activa o inactiva|Desactivar, no eliminar historia|
 |Category|activa o inactiva|Desactivar, no cambiar movimientos previos|
 |Movement|`ACTIVE`, `VOIDED`|Anular con revision y motivo|
+|MovementImportBatch|`PREVIEW`, `COMPLETED`, `CANCELLED`, `EXPIRED`|Retencion operativa limitada|
+|MovementImportLine|`VALID`, `INVALID`, `IMPORTED`|No cambia despues de completar el lote|
 |MovementDraft|`OPEN`, `COMPLETED`, `CANCELLED`, `EXPIRED`|Retener segun politica|
 |NotificationQueueItem|`PENDING`, `SENT`, `CANCELLED`, `FAILED`|Retener evidencia operativa limitada|
 |PendingCategorization|`OPEN`, `RESOLVED`, `CANCELLED`|Conservar evidencia|
@@ -764,6 +840,21 @@ leer Movement y version
   -> cancelar recordatorios
   -> commit
 ```
+
+### Confirmar importacion
+
+```text
+validar lote PREVIEW, ownership e idempotencia
+  -> bloquear lote para confirmacion
+  -> crear Movement por cada linea VALID
+  -> vincular cada linea con su Movement
+  -> marcar lineas como IMPORTED
+  -> marcar lote como COMPLETED
+  -> commit
+```
+
+Una linea invalida permanece informativa y no produce un hecho. Si cualquier
+creacion valida falla, ninguna linea del lote se importa parcialmente.
 
 ### Resolver categoria
 
@@ -801,6 +892,7 @@ Una llamada externa a IA ocurre antes de abrir estas transacciones.
 |Pendiente ligado a identidad|Ligado al movimiento|Resolver desde cualquier canal autorizado|
 |Sin draft|`MovementDraft`|Aclarar sin guardar hechos incompletos|
 |Sin cola|`NotificationQueueItem`|Recordar y notificar sin bloquear el chat|
+|Sin importacion confirmable|`MovementImportBatch` y `MovementImportLine`|Migrar anotaciones sin duplicados ni hechos previos a confirmacion|
 
 ## 17. Orden de migracion recomendado
 
@@ -811,10 +903,11 @@ Una llamada externa a IA ocurre antes de abrir estas transacciones.
 4. Agregar tipo, jerarquia, propietario y estado a categorias.
 5. Agregar alcance y origen a keywords.
 6. Desacoplar categorizacion pendiente de la identidad propietaria.
-7. Crear drafts, revisiones y recordatorios.
-8. Crear plantilla y presupuestos por periodo.
-9. Copiar presupuesto y ahorro actuales a la plantilla y al periodo activo.
-10. Activar restricciones finales solo despues de validar datos migrados.
+7. Crear lotes y lineas de importacion textual.
+8. Crear drafts, revisiones y recordatorios.
+9. Crear plantilla y presupuestos por periodo.
+10. Copiar presupuesto y ahorro actuales a la plantilla y al periodo activo.
+11. Activar restricciones finales solo despues de validar datos migrados.
 
 Cada paso requiere migracion reversible, pruebas de aislamiento y verificacion de
 consultas existentes. Metas, obligaciones y credito se migran en fases posteriores.
@@ -835,6 +928,7 @@ consultas existentes. Metas, obligaciones y credito se migran en fases posterior
 12. Tipos de preferencias que pueden persistirse.
 13. Retencion y acceso a telemetria `AI_USAGE_AUDIT`.
 14. Condicion que justificaria persistir conversaciones o jobs multimedia.
+15. Retencion exacta de lotes completados y ventana de advertencia por hash.
 
 Estas decisiones no cambian las cardinalidades principales y se resuelven antes de
 la migracion correspondiente.

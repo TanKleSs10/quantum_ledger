@@ -23,6 +23,7 @@ El MVP valida que el producto sea:
 - UC-04 configurar perfil y plantilla financiera;
 - UC-05 crear, listar y desactivar cuentas;
 - UC-06 registrar gasto desde texto;
+- UC-08 registrar transferencias entre cuentas propias;
 - UC-09 resolver categoria por keyword;
 - UC-10 sugerir categoria con IA sin confirmacion automatica;
 - UC-11 aprender keyword confirmada;
@@ -32,12 +33,12 @@ El MVP valida que el producto sea:
 - UC-15 calcular periodo;
 - UC-19 resolver capturas incompletas;
 - UC-20 editar o anular movimientos;
-- UC-21 recordar capturas pendientes con limites.
+- UC-21 recordar capturas pendientes con limites;
+- UC-27 importar movimientos desde texto multilinea.
 
 ### Preparado en esquema, sin interfaz completa
 
 - tipo `INCOME`;
-- tipo `TRANSFER` y cuenta destino;
 - presupuesto por periodo;
 - dimensiones financieras como campos opcionales futuros.
 
@@ -50,17 +51,19 @@ El MVP valida que el producto sea:
 - metas y fondo de emergencia;
 - deuda y tarjetas avanzadas;
 - comparativos historicos y recomendaciones complejas;
-- importaciones masivas y multiples monedas.
+- CSV, archivos bancarios, sincronizacion automatica y multiples monedas.
 
 ## 3. Flujo vertical de referencia
 
 ```text
 mensaje textual
   -> resolver identidad y perfil
-  -> validar entrada
+  -> distinguir movimiento individual o lote multilinea
+  -> validar entrada o crear vista previa
   -> resolver cuenta
   -> resolver keyword o sugerencia
-  -> persistir movimiento o draft
+  -> persistir movimiento, draft o lote temporal
+  -> confirmar lote antes de crear sus movimientos
   -> responder con referencia publica
   -> listar y resumir
   -> corregir sin perder auditoria
@@ -110,9 +113,9 @@ Pruebas:
 - cuentas con mismo alias pueden existir en perfiles distintos;
 - alias duplicado en el mismo perfil es rechazado.
 
-### Incremento 2: gasto textual determinista
+### Incremento 2: registro textual e importacion inicial
 
-**Casos:** UC-06, UC-09 y UC-13.
+**Casos:** UC-06, UC-08, UC-09, UC-13 y UC-27.
 
 Trabajo:
 
@@ -121,9 +124,16 @@ Trabajo:
 - resolver cuenta dentro del perfil;
 - resolver categoria por keyword del perfil y luego global;
 - persistir monto positivo, fecha, descripcion y entrada original;
+- soportar `origen -> destino` para transferencias;
+- registrar compras TDC como gastos y pagos de TDC como transferencias;
 - generar referencia publica;
 - devolver confirmacion breve;
-- listar ultimos 10 con limite validado.
+- listar ultimos 10 con limite validado;
+- detectar bloques multilinea y validar cada linea de forma independiente;
+- crear vista previa temporal con codigo, conteos y errores;
+- confirmar todas las lineas validas en una sola transaccion;
+- usar idempotencia por evento externo y advertencia por hash reciente;
+- evitar llamadas de IA por cada linea importada.
 
 Pruebas:
 
@@ -132,7 +142,13 @@ Pruebas:
 - cuenta ajena no persiste;
 - keyword del perfil tiene prioridad sobre global;
 - movimiento y respuesta usan el mismo valor persistido;
-- listado no mezcla perfiles ni movimientos anulados.
+- listado no mezcla perfiles ni movimientos anulados;
+- compra TDC suma una vez y su pago no incrementa gastos;
+- transferencia exige origen y destino diferentes del mismo perfil;
+- un lote sin confirmar no aparece en movimientos o resumen;
+- una linea invalida no produce movimiento;
+- una falla al confirmar no deja importacion parcial;
+- repetir evento o confirmacion no duplica movimientos.
 
 ### Incremento 3: categorizacion asistida
 
@@ -244,7 +260,7 @@ en metricas.
 |---|---|---|---|---|
 |0|Arranque|Migracion|Flyway schema history|Aplicacion valida esquema|
 |1|Comandos perfil/cuenta|Profile y Account use cases|Profile, template, Account|Confirmacion o validacion|
-|2|Texto de gasto|CreateMovementUseCase|Movement|Referencia y resumen breve|
+|2|Texto individual o multilinea|Movement e Import use cases|Movement, ImportBatch e ImportLine|Referencia o vista previa|
 |3|Descripcion sin keyword|ResolveCategoryUseCase|Pending y Keyword confirmada|Comando de categoria|
 |4|Texto incompleto|MovementDraftUseCase|Draft y NotificationQueueItem|Comando `/pendiente`|
 |5|Comando movimiento|EditMovementUseCase|Revision y Movement|Antes y ahora|
@@ -256,6 +272,7 @@ en metricas.
 ### Unitarias
 
 - parsers y normalizadores;
+- separacion de lineas y deteccion gasto/transferencia;
 - calculador de periodos;
 - reglas de tipo de movimiento;
 - generacion de comandos y referencias;
@@ -267,6 +284,7 @@ en metricas.
 - repositories contra PostgreSQL real de prueba;
 - constraints e indices;
 - transacciones de movimiento, draft, revision y keyword;
+- confirmacion atomica e idempotente de lotes;
 - migraciones desde baseline;
 - control optimista de concurrencia.
 
@@ -295,6 +313,7 @@ modelo fisico.
 Funcionales:
 
 - el flujo textual funciona de extremo a extremo;
+- la migracion multilinea requiere una sola confirmacion y no duplica movimientos;
 - errores no dejan datos parciales;
 - el usuario puede consultar, corregir y anular;
 - una falla de IA no interrumpe el registro;

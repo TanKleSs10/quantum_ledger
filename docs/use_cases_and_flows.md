@@ -40,6 +40,8 @@ Un actor externo nunca recibe acceso directo a repositories o entidades JPA.
 8. El asistente consulta mediante herramientas permitidas y confirma mutaciones.
 9. Una correccion conserva revision; una anulacion no borra.
 10. Datos sensibles no aparecen en logs, busquedas web o notificaciones.
+11. Un lote multilinea requiere vista previa y confirmacion antes de crear hechos.
+12. Una compra con TDC es gasto; pagar la TDC desde otra cuenta es transferencia.
 
 ## 4. Resolucion universal de entrada
 
@@ -55,7 +57,9 @@ flowchart TD
 
     Modality -->|Imagen| ImageFlow[UC-22 sugerir texto]
     Modality -->|Audio| AudioFlow[UC-23 sugerir texto]
-    Modality -->|Texto| MovementLike{Parece movimiento?}
+    Modality -->|Texto| MultiLine{Varias lineas financieras?}
+    MultiLine -->|Si| ImportPreview[UC-27 crear vista previa]
+    MultiLine -->|No| MovementLike{Parece movimiento?}
 
     MovementLike -->|Si| MovementInput[Validar entrada financiera]
     MovementLike -->|Ambiguo| Clarify[Preguntar registrar o consultar]
@@ -91,7 +95,7 @@ costo, latencia y exposicion de datos.
 |UC-05|Administrar cuentas|Usuario|Base|
 |UC-06|Registrar gasto|Usuario|MVP|
 |UC-07|Registrar ingreso|Usuario|Base 5|
-|UC-08|Registrar transferencia|Usuario|Base 5|
+|UC-08|Registrar transferencia|Usuario|MVP para importacion|
 |UC-09|Resolver categoria por keyword|Sistema|MVP|
 |UC-10|Sugerir categoria con IA|Sistema|Base 3|
 |UC-11|Aprender keyword confirmada|Sistema|Base 3|
@@ -110,6 +114,7 @@ costo, latencia y exposicion de datos.
 |UC-24|Conversar con asistente financiero|Usuario|Futuro 2|
 |UC-25|Investigar informacion financiera en web|Sistema|Futuro 3|
 |UC-26|Gestionar preferencias y privacidad|Usuario|Futuro 2|
+|UC-27|Importar movimientos desde texto multilinea|Usuario|MVP|
 
 ## 6. Identidad, perfil y cuentas
 
@@ -169,6 +174,8 @@ Reglas:
 ```text
 monto, cuenta, descripcion
 fecha, monto, cuenta, descripcion
+monto, origen -> destino, descripcion
+fecha, monto, origen -> destino, descripcion
 ```
 
 Ingreso y transferencia requieren una sintaxis que haga explicito su tipo. La IA
@@ -237,6 +244,49 @@ sequenceDiagram
 ```
 
 No tiene categoria y no suma a ingresos o gastos.
+
+Una compra con tarjeta de credito usa la tarjeta como cuenta origen de un
+`EXPENSE`. El pago posterior desde banco hacia la tarjeta usa `TRANSFER`, por lo
+que no duplica el gasto.
+
+### UC-27 Importar movimientos desde texto multilinea
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant R as Resolver de intencion
+    participant B as ImportMovementBatchUseCase
+    participant D as Persistencia temporal
+    participant C as ConfirmMovementBatchUseCase
+    participant M as Casos de uso de movimiento
+
+    U->>R: bloque con gastos y transferencias
+    R->>B: lineas no vacias
+    B->>B: validar cada linea por separado
+    B->>D: guardar lote PREVIEW y resultados
+    D-->>U: codigo L4T2Q, conteos y errores
+    U->>C: /importar L4T2Q, confirmar
+    C->>D: validar ownership, estado e idempotencia
+    loop cada linea valida
+        C->>M: crear gasto o transferencia
+    end
+    C->>D: completar lote y vincular movimientos
+    C-->>U: importados, pendientes y rechazados
+```
+
+Reglas:
+
+- cada linea se interpreta de forma independiente;
+- lineas vacias se ignoran y lineas invalidas se reportan con su numero;
+- la vista previa no crea `Movement` ni afecta resumenes;
+- confirmar crea todas las lineas validas dentro de una transaccion;
+- las lineas invalidas nunca se persisten como movimientos;
+- la confirmacion repetida devuelve el resultado existente;
+- el evento externo del canal es la clave principal de idempotencia;
+- un hash normalizado advierte sobre bloques recientes repetidos;
+- la importacion usa keywords deterministas; IA por linea no es requisito;
+- compras TDC son gastos y pagos `banco -> TDC` son transferencias;
+- no incluye CSV, estados de cuenta, archivos ni sincronizacion bancaria.
 
 ## 8. Categorizacion
 
@@ -606,6 +656,7 @@ futuras de IA.
 |UC-24|Herramientas financieras permitidas|Ninguna sin confirmacion delegada|
 |UC-25|Fuentes permitidas|Solo telemetria tecnica futura|
 |UC-26|ProfilePreference|ProfilePreference|
+|UC-27|Profile, Account, texto multilinea|ImportBatch, ImportLine y Movement al confirmar|
 
 ## 20. Limite del MVP
 
@@ -614,6 +665,8 @@ Incluido:
 - onboarding y perfil;
 - cuentas;
 - registro textual de gasto;
+- transferencias necesarias para ahorro, efectivo y pago de TDC;
+- importacion inicial por texto multilinea;
 - categorizacion determinista y pendiente;
 - consulta reciente y resumen;
 - drafts y correcciones cuando la base de registro sea estable.
@@ -624,7 +677,8 @@ Excluido:
 - asistente conversacional;
 - memoria de preferencias;
 - busqueda web;
-- metas, deuda y analisis historico avanzado.
+- metas, deuda y analisis historico avanzado;
+- CSV, archivos bancarios y sincronizacion automatica.
 
 El MVP valida adopcion, baja friccion, retencion, costo y mantenibilidad antes de
 habilitar funciones con mayor superficie de seguridad.

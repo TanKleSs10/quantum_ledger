@@ -12,6 +12,7 @@ casos de uso, ER o modelo fisico.
 |[0005](0005-movement-corrections-are-audited.md)|Las correcciones se auditan|Aceptado|
 |[0006](0006-multimodal-and-assistant-are-bounded.md)|Multimedia y asistente estan acotados|Aceptado futuro|
 |[0007](0007-flyway-owns-the-database-schema.md)|Flyway controla el esquema|Aceptado|
+|[0008](0008-multiline-import-requires-confirmation.md)|La importacion multilinea requiere confirmacion|Aceptado|
 
 Un ADR nuevo usa el siguiente numero y contiene:
 

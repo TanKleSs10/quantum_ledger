@@ -76,6 +76,8 @@ Estrategias de experiencia:
 
 - no volver a pedir un dato que ya fue interpretado con claridad;
 - aceptar alias y formatos breves consistentes con el canal;
+- aceptar varios movimientos separados por salto de linea para una migracion
+  inicial;
 - usar valores predeterminados seguros, como la fecha actual y el perfil activo;
 - cuando falte un dato esencial, crear una captura pendiente con codigo corto;
 - conservar la entrada original mientras se aclara el movimiento;
@@ -83,6 +85,7 @@ Estrategias de experiencia:
 - entregar un comando listo para copiar, completar y enviar;
 - permitir nuevos registros sin secuestrar el siguiente mensaje por una captura;
 - recordar pendientes con frecuencia limitada y sin bloquear otras operaciones;
+- mostrar una vista previa y pedir una sola confirmacion antes de guardar un lote;
 - confirmar con una respuesta breve que incluya tipo, monto, fecha y cuenta;
 - permitir correcciones sin obligar a eliminar y capturar todo nuevamente;
 - adaptar formularios, autocompletado o texto libre al canal sin cambiar las reglas
@@ -181,6 +184,10 @@ usuario quiere registrar o consultar; la IA nunca persiste por inferencia.
     personales como parte de una consulta.
 30. La IA no ejecuta mutaciones financieras sin una accion o confirmacion explicita
     del usuario.
+31. Una importacion multilinea no crea movimientos hasta que el usuario confirma
+    su vista previa.
+32. Una compra con tarjeta de credito es un gasto desde esa cuenta; pagar la
+    tarjeta desde otra cuenta es una transferencia y no un segundo gasto.
 
 ## 4. Estado actual y direccion objetivo
 
@@ -488,6 +495,7 @@ flowchart TB
     User --> UC23[UC-23 Sugerir movimiento desde audio]
     User --> UC24[UC-24 Conversar con asistente financiero]
     User --> UC26[UC-26 Gestionar preferencias y privacidad]
+    User --> UC27[UC-27 Importar movimientos desde texto multilinea]
 
     System --> UC09[UC-09 Resolver por keyword]
     System --> UC10[UC-10 Sugerir categoria con IA]
@@ -509,7 +517,7 @@ flowchart TB
 |UC-05|Administrar cuentas|Usuario|Base actual|
 |UC-06|Registrar gasto|Usuario|MVP vertical|
 |UC-07|Registrar ingreso|Usuario|Despues del gasto completo|
-|UC-08|Registrar transferencia|Usuario|Fase de transferencias|
+|UC-08|Registrar transferencia|Usuario|MVP para migracion inicial|
 |UC-09|Resolver categoria por keyword|Sistema|MVP vertical|
 |UC-10|Sugerir categoria con IA|Sistema|MVP vertical|
 |UC-11|Aprender keyword confirmada|Sistema|MVP vertical|
@@ -528,6 +536,7 @@ flowchart TB
 |UC-24|Conversar con asistente financiero|Usuario|Futuro conversacional|
 |UC-25|Investigar informacion financiera en web|Sistema|Futuro controlado|
 |UC-26|Gestionar preferencias y privacidad|Usuario|Futuro conversacional|
+|UC-27|Importar movimientos desde texto multilinea|Usuario|MVP para migracion inicial|
 
 ## 10. Especificacion de casos de uso
 
@@ -678,6 +687,42 @@ descripcion.
 Si falta una cuenta o no es claro el sentido de la transferencia, el sistema pide
 el dato concreto y conserva los demas valores interpretados. No persiste hasta
 tener origen y destino validos.
+
+Para captura breve se acepta `origen -> destino`:
+
+```text
+500, BBVA -> Efectivo, retiro
+2026-07-04, 1200, BBVA -> Nu TDC, pago de tarjeta
+```
+
+Una compra hecha con `Nu TDC` es `EXPENSE` con esa cuenta como origen. El pago
+posterior `BBVA -> Nu TDC` es `TRANSFER`; no vuelve a sumar el gasto.
+
+### UC-27 Importar movimientos desde texto multilinea
+
+**Actor:** usuario con perfil activo.
+
+**Objetivo:** migrar anotaciones existentes sin registrar cada movimiento por
+separado.
+
+Cada linea se interpreta de forma independiente. El sistema crea una vista previa
+temporal, reporta errores y entrega `/importar [codigo], confirmar`; ningun
+movimiento existe antes de esa confirmacion. Confirmar es atomico e idempotente
+para todas las lineas validas.
+
+La importacion usa primero keywords deterministas y no requiere una llamada de IA
+por linea. CSV, archivos bancarios y sincronizacion automatica permanecen fuera del
+MVP. El flujo operativo completo se define en
+[`use_cases_and_flows.md`](use_cases_and_flows.md).
+
+Ejemplo:
+
+```text
+2026-07-01, 108, Nu TDC, boletos de cine
+2026-07-02, 250, BBVA, despensa
+2026-07-03, 500, BBVA -> Efectivo, retiro
+2026-07-04, 1200, BBVA -> Nu TDC, pago de tarjeta
+```
 
 ### UC-09 Resolver categoria por keyword
 
@@ -1045,6 +1090,7 @@ de archivos temporales y memoria permitida.
 |Empieza con comando desconocido|Fallback de comandos|Mostrar `/ayuda`|
 |Imagen financiera|Procesamiento multimodal|Devolver texto sugerido sin persistir|
 |Audio financiero|Transcripcion multimodal|Devolver texto sugerido sin persistir|
+|Texto con varias lineas financieras|Caso de importacion|Crear vista previa confirmable|
 |Texto con estructura de movimiento|`MovementInputService`|Interpretar y validar datos|
 |Movimiento claro|Caso de uso de movimiento|Validar y registrar|
 |Posible movimiento incompleto|Caso de captura|Crear draft y entregar `/pendiente` listo|
@@ -1052,9 +1098,9 @@ de archivos temporales y memoria permitida.
 |Intencion ambigua|Aclaracion|Preguntar si desea registrar o consultar|
 |Tema no financiero|Limite de alcance|Indicar que el asistente solo atiende finanzas|
 
-El router nunca categoriza ni guarda datos. Prioriza comandos y patrones
-deterministas, delega candidatos a `MovementInputService` y usa el asistente solo
-cuando la entrada es conversacional y financiera.
+El router nunca categoriza ni guarda datos. Prioriza comandos, lotes multilinea y
+patrones deterministas, delega candidatos al caso de uso correspondiente y usa el
+asistente solo cuando la entrada es conversacional y financiera.
 
 ## 12. Tipos de movimiento
 
@@ -1803,6 +1849,7 @@ sin deteriorar seguridad, costo sostenible y mantenibilidad.
 - devolver un resultado escalar;
 - guardar gasto confirmado o pendiente;
 - responder de forma clara;
+- importar anotaciones iniciales por texto multilinea con vista previa;
 - probar el flujo sin llamadas reales a OpenAI.
 
 ### Base 2: capturas, correcciones y recordatorios
@@ -1838,6 +1885,10 @@ sin deteriorar seguridad, costo sostenible y mantenibilidad.
 - modelar cuenta destino;
 - excluir transferencias de totales;
 - tratar ahorro y pago de tarjeta como transferencias.
+
+La infraestructura de `TRANSFER` se adelanta al MVP solo para soportar la
+importacion inicial. El ingreso y la interfaz general de transferencias pueden
+seguir evolucionando en esta base.
 
 ### Plataforma: web y autorizacion de canales
 
@@ -1924,7 +1975,8 @@ sin deteriorar seguridad, costo sostenible y mantenibilidad.
 Estas decisiones deben resolverse en este documento antes de implementarse:
 
 1. Si `MovementPurpose` aporta informacion distinta al perfil y categoria.
-2. La sintaxis final para ingreso y transferencia.
+2. La sintaxis final para ingreso; transferencia usa inicialmente
+   `origen -> destino`.
 3. La regla para dias de inicio que no existen en todos los meses.
 4. El catalogo inicial y las descripciones de cada categoria.
 5. Si una categoria personalizada puede usar como padre una categoria global.

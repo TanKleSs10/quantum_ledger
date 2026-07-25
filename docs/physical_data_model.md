@@ -11,7 +11,9 @@ Objetivos:
 - conservar datos actuales;
 - aplicar aislamiento por perfil;
 - soportar gastos, categorizacion, drafts y correcciones;
-- preparar ingreso y transferencia sin implementar su interfaz completa;
+- soportar transferencias necesarias para ahorro, efectivo y pago de TDC;
+- soportar importacion inicial por texto multilinea con confirmacion;
+- preparar ingreso sin implementar su interfaz completa;
 - evitar tablas futuras de multimedia, asistente, metas o deuda.
 
 ## 2. Convenciones
@@ -230,6 +232,67 @@ Restricciones:
 es reemplazarlos por dimensiones o retirarlos cuando los datos hayan sido
 auditados.
 
+### movement_import_batches
+
+|Columna|Tipo|Nulo|Regla|
+|---|---|---|---|
+|`id`|BIGINT|No|PK identity|
+|`financial_profile_id`|BIGINT|No|FK profiles|
+|`origin_identity_id`|BIGINT|Si|FK identities|
+|`public_code`|CHAR(5)|No|Referencia para confirmar|
+|`idempotency_key`|VARCHAR(160)|Si|Evento externo normalizado|
+|`content_hash`|CHAR(64)|No|SHA-256 del bloque normalizado|
+|`status`|VARCHAR(20)|No|PREVIEW, COMPLETED, CANCELLED, EXPIRED|
+|`total_lines`|INTEGER|No|Mayor a cero|
+|`valid_lines`|INTEGER|No|No negativo|
+|`invalid_lines`|INTEGER|No|No negativo|
+|`expires_at`|TIMESTAMPTZ|No||
+|`confirmed_at`|TIMESTAMPTZ|Si||
+|`created_at`|TIMESTAMPTZ|No||
+
+Restricciones:
+
+- unique `(financial_profile_id, public_code)`;
+- unique parcial `(financial_profile_id, idempotency_key)` cuando no es nulo;
+- indice `(financial_profile_id, content_hash, created_at DESC)`;
+- check de conteos: `valid_lines + invalid_lines = total_lines`;
+- `COMPLETED` requiere `confirmed_at`;
+- solo `PREVIEW` puede pasar a `COMPLETED`.
+
+El hash se utiliza para advertir sobre un bloque reciente repetido. No bloquea por
+si solo una repeticion intencional.
+
+### movement_import_lines
+
+|Columna|Tipo|Nulo|Regla|
+|---|---|---|---|
+|`id`|BIGINT|No|PK identity|
+|`import_batch_id`|BIGINT|No|FK movement_import_batches|
+|`source_account_id`|BIGINT|Si|FK accounts|
+|`destination_account_id`|BIGINT|Si|FK accounts|
+|`movement_id`|BIGINT|Si|FK movement creado|
+|`line_number`|INTEGER|No|Posicion original, inicia en 1|
+|`status`|VARCHAR(20)|No|VALID, INVALID o IMPORTED|
+|`movement_type`|VARCHAR(10)|Si|EXPENSE o TRANSFER en el MVP|
+|`amount`|NUMERIC(19,2)|Si|Mayor a cero cuando VALID|
+|`movement_date`|DATE|Si||
+|`description`|VARCHAR(255)|Si||
+|`raw_input`|VARCHAR(500)|No||
+|`error_code`|VARCHAR(50)|Si|Codigo estable sin datos sensibles|
+|`created_at`|TIMESTAMPTZ|No||
+
+Restricciones:
+
+- unique `(import_batch_id, line_number)`;
+- unique parcial `movement_id` cuando no es nulo;
+- `VALID` requiere tipo, monto, fecha, descripcion y cuentas compatibles;
+- `INVALID` requiere `error_code` y no permite `movement_id`;
+- `IMPORTED` requiere `movement_id`;
+- EXPENSE requiere origen y destino nulo;
+- TRANSFER requiere origen, destino diferente y no crea categoria;
+- cuentas y lote pertenecen al mismo perfil, validado por caso de uso y
+  restricciones compuestas cuando se implementen.
+
 ### pending_categorizations
 
 |Columna|Tipo|Nulo|Regla|
@@ -393,6 +456,9 @@ Unique `(period_budget_id, category_id)`.
 |Category -> Movement|RESTRICT|
 |Movement -> Revision|RESTRICT|
 |Movement -> PendingCategorization|RESTRICT|
+|Profile -> ImportBatch|RESTRICT hasta cumplir retencion|
+|ImportBatch -> ImportLine|RESTRICT o limpieza controlada tras retencion|
+|Movement -> ImportLine|RESTRICT mientras exista trazabilidad del lote|
 |Draft -> Notification|RESTRICT o limpieza controlada tras retencion|
 |PeriodBudget -> CategoryBudget|RESTRICT mientras exista historia|
 
@@ -411,9 +477,10 @@ Los nombres son una guia y pueden ajustarse despues de inspeccionar el DDL real.
 |V5|Keywords con alcance y origen|
 |V6|Movement con referencia, estado, version, origen y destino|
 |V7|Pending categorization desacoplado de identidad propietaria|
-|V8|Drafts, revisiones y cola de notificaciones|
-|V9|Plantilla y presupuestos por periodo|
-|V10|Eliminar columnas legacy despues de verificar backfill|
+|V8|Lotes y lineas para importacion textual confirmable|
+|V9|Drafts, revisiones y cola de notificaciones|
+|V10|Plantilla y presupuestos por periodo|
+|V11|Eliminar columnas legacy despues de verificar backfill|
 
 ### Estrategia para instalaciones existentes
 
@@ -489,6 +556,9 @@ Los resultados se documentan antes de decidir backfill o rechazo.
 - indices unicos respetan alcance global y por perfil;
 - referencias ajenas son rechazadas por caso de uso;
 - movimiento, revision y draft completado son atomicos;
+- confirmar un lote crea todos sus movimientos validos o ninguno;
+- repetir evento o confirmacion no duplica movimientos importados;
+- lineas invalidas nunca aparecen en movimientos o resumenes;
 - consultas de resumen usan indices por perfil y fecha;
 - workers de notificacion no toman dos veces el mismo item;
 - anulados y drafts no aparecen en totales.
@@ -499,11 +569,12 @@ Los resultados se documentan antes de decidir backfill o rechazo.
 2. Politica exacta para dias de periodo 29, 30 y 31.
 3. Moneda unica del MVP y futura estrategia multimoneda.
 4. Alfabeto de referencias publicas y reintentos de colision.
-5. Retencion de drafts, revisiones y notificaciones.
+5. Retencion de drafts, revisiones, lotes de importacion y notificaciones.
 6. JSONB o columnas para revisions despues de evaluar auditoria.
 7. Constraint de exclusion para periodos o validacion transaccional.
 8. Campos legacy que contienen datos reales y requieren backfill.
 9. Mapeo entre `TIMESTAMPTZ` y tipos Java `Instant` u `OffsetDateTime`.
+10. Ventana temporal para advertir que un `content_hash` ya fue recibido.
 
 No se crea SQL definitivo hasta resolver los puntos que afecten la migracion
 correspondiente.
