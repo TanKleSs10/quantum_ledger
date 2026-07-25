@@ -10,6 +10,13 @@ import java.util.Optional;
 public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByFinancialProfileAndActiveTrueOrderByAliasAsc(FinancialProfile financialProfile);
 
+    Optional<Account> findByIdAndFinancialProfile(Long id, FinancialProfile financialProfile);
+
+    Optional<Account> findByFinancialProfileAndAliasAndActiveTrue(
+            FinancialProfile financialProfile,
+            String alias
+    );
+
     Optional<Account> findByFinancialProfileAndAlias(FinancialProfile financialProfile, String alias);
 
     boolean existsByFinancialProfileAndAlias(FinancialProfile financialProfile, String alias);
