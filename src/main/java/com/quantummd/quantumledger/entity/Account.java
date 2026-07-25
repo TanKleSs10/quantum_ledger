@@ -9,15 +9,16 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "accounts",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"financial_profile_id", "alias"})
+        uniqueConstraints = @UniqueConstraint(columnNames = {"financial_profile_id", "alias"}),
+        indexes = @Index(name = "idx_accounts_profile_active", columnList = "financial_profile_id,is_active")
 )
 public class Account {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "financial_profile_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "financial_profile_id", nullable = false)
     private FinancialProfile financialProfile;
 
     @Column(nullable = false, length = 50)
@@ -30,24 +31,31 @@ public class Account {
     @Column(name = "last_four_digits", length = 4)
     private String lastFourDigits;
 
+    @Deprecated
     @Column(name = "credit_limit", precision = 10, scale = 2)
     private BigDecimal creditLimit;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
-    @Column(name = "created_at", updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     @PrePersist
     protected void onCreate() {
         normalizeForPersistence();
-        this.createdAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
         normalizeForPersistence();
+        this.updatedAt = LocalDateTime.now();
     }
 
     private void normalizeForPersistence() {
@@ -116,5 +124,13 @@ public class Account {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

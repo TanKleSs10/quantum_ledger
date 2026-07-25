@@ -6,25 +6,49 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
-@Table(name = "movements")
+@Table(
+        name = "movements",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"financial_profile_id", "public_code"}),
+        indexes = {
+                @Index(name = "idx_movements_profile_date", columnList = "financial_profile_id,movement_date"),
+                @Index(name = "idx_movements_profile_status_date", columnList = "financial_profile_id,status,movement_date"),
+                @Index(name = "idx_movements_category", columnList = "category_id")
+        }
+)
 public class Movement {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "financial_profile_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "financial_profile_id", nullable = false)
     private FinancialProfile financialProfile;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
-    private Account account;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_account_id")
+    private Account sourceAccount;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "destination_account_id")
+    private Account destinationAccount;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_from_identity_id")
+    private UserChannelIdentity createdFromIdentity;
+
+    @Column(name = "public_code", nullable = false, length = 5)
+    private String publicCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private MovementStatus status = MovementStatus.ACTIVE;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "categorization_status", nullable = false, length = 20)
@@ -34,10 +58,10 @@ public class Movement {
     @Column(name = "movement_type", nullable = false, length = 10)
     private MovementType movementType;
 
-    @Column(nullable = false, precision = 10, scale = 2)
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
-    @Column(length = 255)
+    @Column(nullable = false, length = 255)
     private String description;
 
     @Column(name = "raw_input", nullable = false, length = 500)
@@ -46,29 +70,45 @@ public class Movement {
     @Column(name = "movement_date", nullable = false)
     private LocalDate movementDate;
 
+    @Deprecated
     @Enumerated(EnumType.STRING)
-    @Column(name = "movement_purpose", nullable = false, length = 20)
+    @Column(name = "movement_purpose", length = 20)
     private MovementPurpose movementPurpose;
 
+    @Deprecated
     @Column(name = "is_fixed", nullable = false)
     private boolean fixed;
 
+    @Deprecated
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(length = 20)
     private Channel channel;
 
-    @Column(name = "created_at", updatable = false)
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @Column(name = "voided_at")
+    private LocalDateTime voidedAt;
 
     @PrePersist
     protected void onCreate() {
         normalizeForPersistence();
-        this.createdAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
         normalizeForPersistence();
+        this.updatedAt = LocalDateTime.now();
     }
 
     private void normalizeForPersistence() {
@@ -91,12 +131,30 @@ public class Movement {
         this.financialProfile = financialProfile;
     }
 
-    public Account getAccount() {
-        return account;
+    public Account getSourceAccount() {
+        return sourceAccount;
     }
 
+    public void setSourceAccount(Account sourceAccount) {
+        this.sourceAccount = sourceAccount;
+    }
+
+    public Account getDestinationAccount() {
+        return destinationAccount;
+    }
+
+    public void setDestinationAccount(Account destinationAccount) {
+        this.destinationAccount = destinationAccount;
+    }
+
+    @Deprecated
+    public Account getAccount() {
+        return sourceAccount;
+    }
+
+    @Deprecated
     public void setAccount(Account account) {
-        this.account = account;
+        this.sourceAccount = account;
     }
 
     public Category getCategory() {
@@ -105,6 +163,30 @@ public class Movement {
 
     public void setCategory(Category category) {
         this.category = category;
+    }
+
+    public UserChannelIdentity getCreatedFromIdentity() {
+        return createdFromIdentity;
+    }
+
+    public void setCreatedFromIdentity(UserChannelIdentity createdFromIdentity) {
+        this.createdFromIdentity = createdFromIdentity;
+    }
+
+    public String getPublicCode() {
+        return publicCode;
+    }
+
+    public void setPublicCode(String publicCode) {
+        this.publicCode = publicCode == null ? null : publicCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public MovementStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(MovementStatus status) {
+        this.status = status;
     }
 
     public CategorizationStatus getCategorizationStatus() {
@@ -179,11 +261,35 @@ public class Movement {
         this.channel = channel;
     }
 
+    public long getVersion() {
+        return version;
+    }
+
+    public void setVersion(long version) {
+        this.version = version;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public LocalDateTime getVoidedAt() {
+        return voidedAt;
+    }
+
+    public void setVoidedAt(LocalDateTime voidedAt) {
+        this.voidedAt = voidedAt;
     }
 }

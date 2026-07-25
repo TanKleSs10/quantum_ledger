@@ -2,5 +2,6 @@ package com.quantummd.quantumledger.entity;
 
 public enum CategorizationStatus {
     CONFIRMED,
-    PENDING
+    PENDING,
+    NOT_APPLICABLE
 }

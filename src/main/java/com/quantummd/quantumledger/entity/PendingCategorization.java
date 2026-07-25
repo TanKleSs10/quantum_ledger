@@ -7,14 +7,21 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "pending_categorizations")
+@Table(
+        name = "pending_categorizations",
+        indexes = @Index(
+                name = "idx_pending_categorizations_movement_status",
+                columnList = "movement_id,status"
+        )
+)
 public class PendingCategorization {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "identity_id", nullable = false)
+    @Deprecated
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "identity_id")
     private UserChannelIdentity identity;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
@@ -25,20 +32,29 @@ public class PendingCategorization {
     @JoinColumn(name = "suggested_category_id")
     private Category suggestedCategory;
 
-    @Column(name = "original_description", nullable = false, length = 255)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_by_user_id")
+    private User resolvedByUser;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_from_identity_id")
+    private UserChannelIdentity resolvedFromIdentity;
+
+    @Deprecated
+    @Column(name = "original_description", length = 255)
     private String originalDescription;
 
-    @Column(name = "suggested_keyword", length = 50)
+    @Column(name = "suggested_keyword", length = 80)
     private String suggestedKeyword;
 
-    @Column(precision = 5, scale = 4)
+    @Column(precision = 5, scale = 2)
     private BigDecimal confidence;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PendingCategorizationStatus status = PendingCategorizationStatus.OPEN;
 
-    @Column(name = "created_at", updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "resolved_at")
@@ -90,6 +106,22 @@ public class PendingCategorization {
 
     public void setSuggestedCategory(Category suggestedCategory) {
         this.suggestedCategory = suggestedCategory;
+    }
+
+    public User getResolvedByUser() {
+        return resolvedByUser;
+    }
+
+    public void setResolvedByUser(User resolvedByUser) {
+        this.resolvedByUser = resolvedByUser;
+    }
+
+    public UserChannelIdentity getResolvedFromIdentity() {
+        return resolvedFromIdentity;
+    }
+
+    public void setResolvedFromIdentity(UserChannelIdentity resolvedFromIdentity) {
+        this.resolvedFromIdentity = resolvedFromIdentity;
     }
 
     public String getOriginalDescription() {

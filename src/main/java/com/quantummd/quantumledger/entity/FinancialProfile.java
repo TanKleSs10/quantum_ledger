@@ -1,12 +1,16 @@
 package com.quantummd.quantumledger.entity;
 
+import com.quantummd.quantumledger.support.TextNormalizers;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "financial_profiles")
+@Table(
+        name = "financial_profiles",
+        indexes = @Index(name = "idx_financial_profiles_user_active", columnList = "user_id,is_active")
+)
 public class FinancialProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -16,27 +20,49 @@ public class FinancialProfile {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(length = 100)
+    @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(name = "normalized_name", nullable = false, length = 100)
+    private String normalizedName;
+
+    @Deprecated
     @Column(name = "monthly_budget", precision = 10, scale = 2)
     private BigDecimal monthlyBudget;
 
+    @Deprecated
     @Column(name = "savings_floor", precision = 10, scale = 2)
     private BigDecimal savingsFloor;
 
-    @Column(name = "period_start_day")
+    @Column(name = "period_start_day", nullable = false)
     private Integer periodStartDay;
 
-    @Column(nullable = false)
+    @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
-    @Column(name = "created_at", updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        normalizeForPersistence();
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        normalizeForPersistence();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    private void normalizeForPersistence() {
+        this.name = TextNormalizers.trimmedOriginal(this.name);
+        this.normalizedName = TextNormalizers.matchingKeyword(this.name);
     }
 
     public Long getId() {
@@ -60,7 +86,16 @@ public class FinancialProfile {
     }
 
     public void setName(String name) {
-        this.name = name;
+        this.name = TextNormalizers.trimmedOriginal(name);
+        this.normalizedName = TextNormalizers.matchingKeyword(name);
+    }
+
+    public String getNormalizedName() {
+        return normalizedName;
+    }
+
+    public void setNormalizedName(String normalizedName) {
+        this.normalizedName = TextNormalizers.matchingKeyword(normalizedName);
     }
 
     public BigDecimal getMonthlyBudget() {
@@ -101,5 +136,13 @@ public class FinancialProfile {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

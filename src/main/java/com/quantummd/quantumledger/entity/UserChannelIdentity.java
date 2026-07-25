@@ -7,7 +7,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "user_channel_identities",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"channel", "external_id"})
+        uniqueConstraints = @UniqueConstraint(columnNames = {"channel", "external_id"}),
+        indexes = @Index(name = "idx_user_channel_identities_user", columnList = "user_id")
 )
 public class UserChannelIdentity {
     @Id
@@ -30,11 +31,19 @@ public class UserChannelIdentity {
     private String externalId;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "authorization_status", nullable = false, length = 20)
+    private AuthorizationStatus authorizationStatus = AuthorizationStatus.PENDING;
+
+    @Deprecated
+    @Enumerated(EnumType.STRING)
     @Column(name = "pending_action", length = 50)
     private PendingAction pendingAction;
 
-    @Column(name = "created_at", updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "authorized_at")
+    private LocalDateTime authorizedAt;
 
     @PrePersist
     protected void onCreate() {
@@ -82,6 +91,14 @@ public class UserChannelIdentity {
         this.externalId = externalId;
     }
 
+    public AuthorizationStatus getAuthorizationStatus() {
+        return authorizationStatus;
+    }
+
+    public void setAuthorizationStatus(AuthorizationStatus authorizationStatus) {
+        this.authorizationStatus = authorizationStatus;
+    }
+
     public PendingAction getPendingAction() {
         return pendingAction;
     }
@@ -96,5 +113,13 @@ public class UserChannelIdentity {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getAuthorizedAt() {
+        return authorizedAt;
+    }
+
+    public void setAuthorizedAt(LocalDateTime authorizedAt) {
+        this.authorizedAt = authorizedAt;
     }
 }
