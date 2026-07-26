@@ -1,6 +1,7 @@
 package com.quantummd.quantumledger.service.event;
 
 import com.quantummd.quantumledger.dto.AuthDTOs.LoginResult;
+import com.quantummd.quantumledger.entity.AuthorizationStatus;
 import com.quantummd.quantumledger.usecase.LoginOrRegisterUseCase;
 import com.quantummd.quantumledger.usecase.ProfileUseCase;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,24 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
                 + event.channel()
                 + ", externalUserId=" + event.externalUserId());
         LoginResult result = loginOrRegisterUseCase.loginOrRegister(event.channel(), event.externalUserId());
+
+        if (result.authorizationStatus() == AuthorizationStatus.PENDING) {
+            System.out.println("[StartRequestedEventHandler] pending channel authorization response");
+            return """
+                    Este chat todavía no está autorizado para consultar información financiera.
+
+                    Cuando vincules el canal desde tu cuenta podrás volver a usar /start.
+                    """;
+        }
+
+        if (result.authorizationStatus() == AuthorizationStatus.REVOKED) {
+            System.out.println("[StartRequestedEventHandler] revoked channel response");
+            return """
+                    El acceso de este chat fue revocado.
+
+                    Por seguridad, vuelve a vincular el canal desde tu cuenta antes de continuar.
+                    """;
+        }
 
         if (result.isNewUser()) {
             System.out.println("[StartRequestedEventHandler] new user start response");
