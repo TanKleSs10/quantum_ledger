@@ -28,7 +28,7 @@ public class AccountCommand implements ChatCommand {
                 + incoming.externalUserId()
                 + ", rawText='" + text + "'");
 
-        if (commandParts.length < 2) {
+        if (commandParts.length < 2 || commandParts.length > 3) {
             System.out.println("[AccountCommand] no subcommand received. Returning help.");
             return helpAccount();
         }
@@ -58,15 +58,15 @@ public class AccountCommand implements ChatCommand {
         return """
                 Claro, te ayudo con tus cuentas. Puedes usar estos comandos:
 
-                /cuenta nueva [alias], [tipo], [alias corto opcional]
+                /cuenta nueva [alias], [tipo], [últimos 4 dígitos opcional]
                 Crea una cuenta nueva para que puedas registrar tus movimientos ahí.
-                Tipos disponibles: efectivo, debito, ahorro, nomina, credito.
+                Tipos disponibles: efectivo, debito, ahorro, nomina, crédito.
                 Ejemplos:
                 /cuenta nueva efectivo, efectivo
-                /cuenta nueva bbva, debito, bb
+                /cuenta nueva bbva, debito, 1234
 
                 /cuenta lista
-                Te muestra tus cuentas activas y cuánto llevas gastado en el corte actual.
+                Te muestra tus cuentas activas.
 
                 /cuenta eliminar [alias]
                 Desactiva una cuenta cuando ya no la uses. No te preocupes, tu historial se conserva.
@@ -84,14 +84,14 @@ public class AccountCommand implements ChatCommand {
             System.out.println("[AccountCommand] create account rejected: missing required parts");
             return """
                     Formato inválido.
-                    Usa: /cuenta nueva [alias], [tipo], [alias corto opcional]
-                    Ejemplo: /cuenta nueva bbva, debito, bb
-                    """;
+                    Usa: /cuenta nueva [alias], [tipo], [últimos 4 dígitos opcional]
+                    Ejemplo: /cuenta nueva bbva, debito o /cuenta nueva bbva, debito, 1234.
+                   """;
         }
 
         if (parts.length > 3) {
             System.out.println("[AccountCommand] create account rejected: too many parts=" + parts.length);
-            return "Formato inválido. Usa máximo 3 datos separados por coma: alias, tipo, alias corto.";
+            return "Formato inválido. Usa máximo 3 datos separados por coma: alias, tipo y últimos 4 dígitos opcional";
         }
 
         String alias = parts[0].trim();
@@ -105,7 +105,15 @@ public class AccountCommand implements ChatCommand {
             accountType = AccountType.valueOf(TextNormalizers.cleanEnumKey(parts[1]));
         } catch (IllegalArgumentException exception) {
             System.out.println("[AccountCommand] create account rejected: invalid account type");
-            return "Tipo de cuenta inválido. Usa: efectivo, debito, ahorro, nomina o credito.";
+            return "Tipo de cuenta inválido. Usa: efectivo, debito, ahorro, nomina o crédito.";
+        }
+
+        String lastDigits = parts.length == 3 && !parts[2].trim().isEmpty()
+                ? parts[2].trim()
+                : null;
+
+        if (lastDigits != null && !lastDigits.matches("\\d{4}")) {
+            return "Los últimos dígitos deben contener exactamente 4 números.";
         }
 
         Channel channel = in.channel();
@@ -116,7 +124,7 @@ public class AccountCommand implements ChatCommand {
                     in.externalUserId(),
                     alias,
                     accountType,
-                    null,
+                    lastDigits,
                     null
             );
         } catch (IllegalArgumentException exception) {
@@ -148,16 +156,12 @@ public class AccountCommand implements ChatCommand {
                     """;
         }
 
-        StringBuilder response = new StringBuilder("Tus cuentas (corte actual):");
+        StringBuilder response = new StringBuilder("Tus cuentas activas:");
         System.out.println("[AccountCommand] active accounts found=" + accounts.size());
         for (Account account : accounts) {
             String alias = account.getAlias();
             response.append("\n- ")
-                    .append(displayAlias(alias))
-                    .append(" (")
-                    .append(shortAlias(alias))
-                    .append(") ")
-                    .append("$0 gastados");
+                    .append(displayAlias(alias));
         }
 
         return response.toString();
@@ -183,14 +187,6 @@ public class AccountCommand implements ChatCommand {
         }
 
         return display.toString();
-    }
-
-    private String shortAlias(String alias) {
-        String firstWord = alias.trim().split("\\s+")[0];
-
-        return firstWord.length() <= 2
-                ? firstWord
-                : firstWord.substring(0, 2);
     }
 
     private String deleteAccount(IncomingMessageDTO in){
