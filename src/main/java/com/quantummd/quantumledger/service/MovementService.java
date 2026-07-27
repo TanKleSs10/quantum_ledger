@@ -2,6 +2,7 @@ package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateMovementRequest;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
+import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.MovementPurpose;
 import com.quantummd.quantumledger.entity.MovementType;
@@ -46,6 +47,21 @@ public class MovementService {
         System.out.println("[MovementService] movement saved: movementId="
                 + savedMovement.getId()
                 + ", categorizationStatus=" + savedMovement.getCategorizationStatus());
+        return savedMovement;
+    }
+
+    @Transactional
+    public Movement confirmCategory(Movement movement, Category category) {
+        if (movement == null || category == null) {
+            throw new IllegalArgumentException("El movimiento y la categoría son obligatorios.");
+        }
+
+        movement.setCategory(category);
+        movement.setCategorizationStatus(CategorizationStatus.CONFIRMED);
+        Movement savedMovement = movementRepository.save(movement);
+        System.out.println("[MovementService] movement category confirmed: movementId="
+                + savedMovement.getId()
+                + ", categoryId=" + category.getId());
         return savedMovement;
     }
 

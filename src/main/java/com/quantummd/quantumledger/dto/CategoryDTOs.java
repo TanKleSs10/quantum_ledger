@@ -15,6 +15,13 @@ public final class CategoryDTOs {
     ) {
     }
 
+    public record CategorizationResult(
+            String movementCode,
+            String categoryName,
+            boolean resolved,
+            String detail
+    ) {}
+
     public record CategoryResolution(
             boolean resolved,
             Category category,

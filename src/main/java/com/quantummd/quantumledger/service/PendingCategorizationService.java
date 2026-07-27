@@ -2,9 +2,10 @@ package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.dto.MovementDTOs.CreatePendingCategorizationRequest;
 import com.quantummd.quantumledger.entity.Category;
-import com.quantummd.quantumledger.entity.Movement;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.PendingCategorization;
 import com.quantummd.quantumledger.entity.PendingCategorizationStatus;
+import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.repository.PendingCategorizationRepository;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Service
 public class PendingCategorizationService {
@@ -38,10 +40,23 @@ public class PendingCategorizationService {
     }
 
     @Transactional(readOnly = true)
-    public PendingCategorization findOpen(UserChannelIdentity identity) {
+    public PendingCategorization findOpen(FinancialProfile profile, String movementCode) {
+        String normalizedCode = movementCode == null
+                ? ""
+                : movementCode.trim().toUpperCase(Locale.ROOT);
+        if (normalizedCode.isBlank()) {
+            throw new IllegalArgumentException("El código del movimiento es obligatorio.");
+        }
+
         return pendingCategorizationRepository
-                .findFirstByIdentityAndStatusOrderByCreatedAtDesc(identity, PendingCategorizationStatus.OPEN)
-                .orElseThrow(() -> new IllegalArgumentException("No tienes gastos pendientes de categorizar."));
+                .findFirstByMovement_FinancialProfileAndMovement_PublicCodeAndStatusOrderByCreatedAtDesc(
+                        profile,
+                        normalizedCode,
+                        PendingCategorizationStatus.OPEN
+                )
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No encontré una categorización pendiente con el código " + normalizedCode + "."
+                ));
     }
 
     @Transactional
@@ -56,17 +71,25 @@ public class PendingCategorizationService {
         pending.setSuggestedCategory(suggestedCategory);
         pending.setSuggestedKeyword(suggestedKeyword);
         pending.setConfidence(confidence);
+        PendingCategorization updatedPending = pendingCategorizationRepository.save(pending);
         System.out.println("[PendingCategorizationService] pending categorization suggestion updated: movementId="
                 + pending.getMovement().getId());
-        return pending;
+        return updatedPending;
     }
 
     @Transactional
-    public PendingCategorization markResolved(PendingCategorization pending) {
+    public PendingCategorization markResolved(
+            PendingCategorization pending,
+            User resolvedByUser,
+            UserChannelIdentity resolvedFromIdentity
+    ) {
         pending.setStatus(PendingCategorizationStatus.RESOLVED);
+        pending.setResolvedByUser(resolvedByUser);
+        pending.setResolvedFromIdentity(resolvedFromIdentity);
         pending.setResolvedAt(LocalDateTime.now());
+        PendingCategorization resolvedPending = pendingCategorizationRepository.save(pending);
         System.out.println("[PendingCategorizationService] pending categorization resolved: movementId="
                 + pending.getMovement().getId());
-        return pending;
+        return resolvedPending;
     }
 }

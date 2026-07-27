@@ -2,7 +2,9 @@ package com.quantummd.quantumledger.service;
 
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.CategoryKeyword;
-import com.quantummd.quantumledger.entity.User;
+import com.quantummd.quantumledger.entity.CategoryKeywordSource;
+import com.quantummd.quantumledger.entity.CategoryType;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.repository.CategoryKeywordRepository;
 import com.quantummd.quantumledger.repository.CategoryRepository;
 import com.quantummd.quantumledger.support.TextNormalizers;
@@ -10,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,35 +30,89 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public List<Category> findAvailableForUser(User user) {
-        return categoryRepository.findAvailableForUser(user);
+    public List<Category> findAvailableForProfile(FinancialProfile profile, CategoryType categoryType) {
+        return categoryRepository.findAvailableForProfile(profile, categoryType);
     }
 
     @Transactional(readOnly = true)
-    public Optional<CategoryKeyword> findMatchingKeyword(User user, List<String> keywords) {
+    public Optional<CategoryKeyword> findMatchingKeyword(
+            FinancialProfile profile,
+            CategoryType categoryType,
+            List<String> keywords
+    ) {
         if (keywords == null || keywords.isEmpty()) {
             return Optional.empty();
         }
 
-        return categoryKeywordRepository.findMatchingKeywords(user, keywords, PageRequest.of(0, 1))
+        return categoryKeywordRepository.findMatchingKeywordsForProfile(
+                        profile,
+                        categoryType,
+                        keywords,
+                        PageRequest.of(0, 1)
+                )
                 .stream()
                 .findFirst();
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Category> findAvailableByName(
+            FinancialProfile profile,
+            CategoryType categoryType,
+            String categoryName
+    ) {
+        String normalizedName = TextNormalizers.matchingKeyword(categoryName);
+        if (normalizedName == null) {
+            return Optional.empty();
+        }
+
+        return categoryRepository.findAvailableByNormalizedName(
+                        profile,
+                        categoryType,
+                        normalizedName,
+                        PageRequest.of(0, 1)
+                )
+                .stream()
+                .findFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Category> findAvailableById(
+            FinancialProfile profile,
+            CategoryType categoryType,
+            Long categoryId
+    ) {
+        if (categoryId == null) {
+            return Optional.empty();
+        }
+
+        return categoryRepository.findAvailableById(profile, categoryType, categoryId);
+    }
+
     @Transactional
-    public void saveKeyword(Category category, String keyword) {
+    public void saveConfirmedKeyword(
+            FinancialProfile profile,
+            Category category,
+            String keyword
+    ) {
         String normalizedKeyword = TextNormalizers.matchingKeyword(keyword);
-        if (category == null || normalizedKeyword == null) {
+        if (profile == null || category == null || normalizedKeyword == null) {
             return;
         }
 
-        if (categoryKeywordRepository.existsByCategoryAndKeyword(category, normalizedKeyword)) {
+        if (categoryKeywordRepository.existsByFinancialProfileAndCategoryAndKeywordAndActiveTrue(
+                profile,
+                category,
+                normalizedKeyword
+        )) {
             return;
         }
 
         CategoryKeyword categoryKeyword = new CategoryKeyword();
+        categoryKeyword.setFinancialProfile(profile);
         categoryKeyword.setCategory(category);
         categoryKeyword.setKeyword(normalizedKeyword);
+        categoryKeyword.setSource(CategoryKeywordSource.USER_CONFIRMED);
+        categoryKeyword.setConfirmedAt(LocalDateTime.now());
         categoryKeywordRepository.save(categoryKeyword);
         System.out.println("[CategoryService] category keyword saved: categoryId="
                 + category.getId()

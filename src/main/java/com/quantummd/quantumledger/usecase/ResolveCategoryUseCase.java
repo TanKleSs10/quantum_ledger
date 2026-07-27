@@ -6,6 +6,7 @@ import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryAiSuggestion;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.CategoryKeyword;
+import com.quantummd.quantumledger.entity.CategoryType;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.service.AiService;
 import com.quantummd.quantumledger.service.CategoryService;
@@ -21,7 +22,6 @@ import java.util.Set;
 
 @Component
 public class ResolveCategoryUseCase {
-    private static final int AUTO_CONFIRM_CONFIDENCE = 70;
     private static final String CATEGORY_RESOLUTION_PURPOSE = "category-resolution";
     private static final String NO_CATEGORIES_MESSAGE = "No hay categorías disponibles para clasificar el movimiento.";
     private static final String INVALID_AI_RESPONSE_MESSAGE = "No pude interpretar la sugerencia de la IA.";
@@ -47,7 +47,7 @@ public class ResolveCategoryUseCase {
                 + ", accountAlias='" + accountAlias + "'");
 
         List<String> keywordCandidates = keywordCandidates(description);
-        return categoryService.findMatchingKeyword(profile.getUser(), keywordCandidates)
+        return categoryService.findMatchingKeyword(profile, CategoryType.EXPENSE, keywordCandidates)
                 .map(this::resolvedByKeyword)
                 .orElseGet(() -> resolveWithAi(
                         profile,
@@ -56,6 +56,23 @@ public class ResolveCategoryUseCase {
                         accountAlias,
                         primaryKeyword(keywordCandidates)
                 ));
+    }
+
+    @Transactional
+    public CategoryResolution suggest(
+            FinancialProfile profile,
+            String description,
+            BigDecimal amount,
+            String accountAlias
+    ) {
+        List<String> keywordCandidates = keywordCandidates(description);
+        return resolveWithAi(
+                profile,
+                description,
+                amount,
+                accountAlias,
+                primaryKeyword(keywordCandidates)
+        );
     }
 
     private CategoryResolution resolvedByKeyword(CategoryKeyword keyword) {
@@ -72,7 +89,8 @@ public class ResolveCategoryUseCase {
             String accountAlias,
             String fallbackKeyword
     ) {
-        List<Category> categories = categoryService.findAvailableForUser(profile.getUser());
+        List<Category> categories =
+                categoryService.findAvailableForProfile(profile, CategoryType.EXPENSE);
         if (categories.isEmpty()) {
             return CategoryResolution.pending(fallbackKeyword, NO_CATEGORIES_MESSAGE);
         }
@@ -107,13 +125,7 @@ public class ResolveCategoryUseCase {
             }
 
             BigDecimal confidence = BigDecimal.valueOf(suggestion.confidence()).movePointLeft(2);
-            if (suggestion.confidence() > AUTO_CONFIRM_CONFIDENCE) {
-                categoryService.saveKeyword(category, keyword);
-                return CategoryResolution.resolved(category, keyword, confidence);
-            }
-
-            String message = "Te sugiero la categoría " + category.getName()
-                    + ". Responde /categoria aceptar o /categoria elegir [categoría].";
+            String message = "Te sugiero la categoría " + category.getName() + ".";
             return CategoryResolution.suggested(category, keyword, confidence, message);
         } catch (IllegalArgumentException exception) {
             System.out.println("[ResolveCategoryUseCase] invalid AI response: error='"
