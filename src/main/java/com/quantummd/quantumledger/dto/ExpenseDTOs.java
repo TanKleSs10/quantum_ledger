@@ -5,6 +5,7 @@ import com.quantummd.quantumledger.entity.CategorizationStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public final class ExpenseDTOs {
     private ExpenseDTOs() {
@@ -33,9 +34,14 @@ public final class ExpenseDTOs {
     }
 
     public record SummaryData(
+            ExpensePeriod period,
+            int expenseCount,
+            BigDecimal totalExpenses,
             BigDecimal monthlyBudget,
+            BigDecimal remainingBudget,
             BigDecimal savingsFloor,
-            ExpenseListResponse expenses
+            Map<String, BigDecimal> expensesByCategory,
+            long pendingCategorizationCount
     ) {
     }
 }

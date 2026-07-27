@@ -1,36 +1,37 @@
 package com.quantummd.quantumledger.service.command;
 
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
-import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
-import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.SummaryData;
-import com.quantummd.quantumledger.entity.CategorizationStatus;
-import com.quantummd.quantumledger.usecase.ExpensesUseCase;
+import com.quantummd.quantumledger.usecase.SummaryUseCase;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Component
 public class SummaryCommand implements ChatCommand {
 
-    private final ExpensesUseCase expensesUseCase;
+    private final SummaryUseCase summaryUseCase;
 
-    public SummaryCommand(ExpensesUseCase expensesUseCase) {
-        this.expensesUseCase = expensesUseCase;
+    public SummaryCommand(SummaryUseCase summaryUseCase) {
+        this.summaryUseCase = summaryUseCase;
     }
 
     @Override
     public String execute(IncomingMessageDTO incoming) {
+        String raw = commandPayload(incoming.rawText());
         System.out.println("[SummaryCommand] executing /resumen for channel="
                 + incoming.channel()
-                + ", externalUserId=" + incoming.externalUserId());
+                + ", externalUserId=" + incoming.externalUserId()
+                + ", raw='" + raw + "'");
+
+        if (!raw.isBlank()) {
+            return "/resumen no recibe parámetros por el momento.";
+        }
 
         try {
-            SummaryData summaryData = expensesUseCase.getCurrentPeriodSummaryData(
+            SummaryData summaryData = summaryUseCase.getCurrentPeriodSummary(
                     incoming.channel(),
                     incoming.externalUserId()
             );
@@ -42,60 +43,44 @@ public class SummaryCommand implements ChatCommand {
         }
     }
 
+    private String commandPayload(String rawText) {
+        String text = rawText == null ? "" : rawText.trim();
+        String[] parts = text.split("\\s+", 2);
+        return parts.length == 2 ? parts[1].trim() : "";
+    }
+
     private String formatSummary(SummaryData summaryData) {
-        ExpenseListResponse expensesResponse = summaryData.expenses();
-        List<ExpenseResponse> expenses = expensesResponse.expenses();
-        BigDecimal total = expenses.stream()
-                .map(this::amountOrZero)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        Map<String, BigDecimal> totalsByCategory = expenses.stream()
-                .filter(expense -> expense.categorizationStatus() == CategorizationStatus.CONFIRMED)
-                .collect(Collectors.groupingBy(
-                        this::categoryName,
-                        Collectors.reducing(BigDecimal.ZERO, this::amountOrZero, BigDecimal::add)
-                ));
-        long pendingCount = expenses.stream()
-                .filter(expense -> expense.categorizationStatus() == CategorizationStatus.PENDING)
-                .count();
-
-        BigDecimal monthlyBudget = amountOrZero(summaryData.monthlyBudget());
-        BigDecimal remainingBudget = monthlyBudget.subtract(total);
-
         StringBuilder message = new StringBuilder("Resumen de tu corte actual")
                 .append("\nPeriodo: ")
-                .append(expensesResponse.period().startDate())
+                .append(summaryData.period().startDate())
                 .append(" a ")
-                .append(expensesResponse.period().endDate())
+                .append(summaryData.period().endDate())
                 .append("\nTotal gastado: $")
-                .append(formatAmount(total))
-                .append("\nPresupuesto mensual: $")
-                .append(formatAmount(monthlyBudget))
-                .append("\nDisponible del presupuesto: $")
-                .append(formatAmount(remainingBudget))
-                .append("\nAhorro objetivo: $")
-                .append(formatAmount(summaryData.savingsFloor()));
+                .append(formatAmount(summaryData.totalExpenses()));
 
-        if (pendingCount > 0) {
+        appendBudget(message, summaryData);
+        appendSavingsFloor(message, summaryData.savingsFloor());
+
+        if (summaryData.pendingCategorizationCount() > 0) {
             message.append("\nPendientes de categorizar: ")
-                    .append(pendingCount)
+                    .append(summaryData.pendingCategorizationCount())
                     .append("\nCompleta esos gastos con /categoria para que el análisis por categoría sea preciso.");
         }
 
-        if (expenses.isEmpty()) {
+        if (summaryData.expenseCount() == 0) {
             return message
                     .append("\n\nNo encontré gastos registrados en este corte.")
                     .toString();
         }
 
-        if (totalsByCategory.isEmpty()) {
+        if (summaryData.expensesByCategory().isEmpty()) {
             return message
                     .append("\n\nTodavía no hay gastos con categoría confirmada en este corte.")
                     .toString();
         }
 
         message.append("\n\nGastos por categoría:");
-        totalsByCategory.entrySet().stream()
+        summaryData.expensesByCategory().entrySet().stream()
                 .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
                 .forEach(entry -> message.append("\n- ")
                         .append(entry.getKey())
@@ -105,21 +90,30 @@ public class SummaryCommand implements ChatCommand {
         return message.toString();
     }
 
-    private BigDecimal amountOrZero(ExpenseResponse expense) {
-        return amountOrZero(expense.amount());
+    private void appendBudget(StringBuilder message, SummaryData summaryData) {
+        if (summaryData.monthlyBudget() == null) {
+            message.append("\nPresupuesto mensual: No configurado")
+                    .append("\nConfigúralo con /perfil presupuesto [monto].");
+            return;
+        }
+
+        message.append("\nPresupuesto mensual: $")
+                .append(formatAmount(summaryData.monthlyBudget()))
+                .append("\nDisponible del presupuesto: $")
+                .append(formatAmount(summaryData.remainingBudget()));
     }
 
-    private BigDecimal amountOrZero(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
-    }
+    private void appendSavingsFloor(StringBuilder message, BigDecimal savingsFloor) {
+        if (savingsFloor == null) {
+            message.append("\nAhorro objetivo: No configurado");
+            return;
+        }
 
-    private String categoryName(ExpenseResponse expense) {
-        return expense.categoryName() == null || expense.categoryName().isBlank()
-                ? "Pendiente"
-                : expense.categoryName();
+        message.append("\nAhorro objetivo: $")
+                .append(formatAmount(savingsFloor));
     }
 
     private String formatAmount(BigDecimal value) {
-        return amountOrZero(value).stripTrailingZeros().toPlainString();
+        return value.stripTrailingZeros().toPlainString();
     }
 }

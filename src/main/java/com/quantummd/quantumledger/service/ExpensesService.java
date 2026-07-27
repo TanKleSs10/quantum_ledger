@@ -6,6 +6,7 @@ import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.Movement;
+import com.quantummd.quantumledger.entity.MovementStatus;
 import com.quantummd.quantumledger.entity.MovementType;
 import com.quantummd.quantumledger.repository.MovementRepository;
 import org.springframework.data.domain.PageRequest;
@@ -38,9 +39,10 @@ public class ExpensesService {
                 + ", endDate=" + period.endDate()
                 + ", paged=" + pageable.isPaged());
 
-        List<ExpenseResponse> expenses = movementRepository.findByFinancialProfileAndMovementTypeAndMovementDateBetweenOrderByMovementDateDescCreatedAtDesc(
+        List<ExpenseResponse> expenses = movementRepository.findByFinancialProfileAndMovementTypeAndStatusAndMovementDateBetweenOrderByMovementDateDescCreatedAtDesc(
                         profile,
                         MovementType.EXPENSE,
+                        MovementStatus.ACTIVE,
                         period.startDate(),
                         period.endDate(),
                         pageable
