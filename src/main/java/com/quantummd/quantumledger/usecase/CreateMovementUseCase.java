@@ -1,5 +1,6 @@
 package com.quantummd.quantumledger.usecase;
 
+import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateExpenseInput;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateMovementRequest;
@@ -7,13 +8,11 @@ import com.quantummd.quantumledger.dto.MovementDTOs.CreatePendingCategorizationR
 import com.quantummd.quantumledger.dto.MovementDTOs.MovementResult;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
-import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.MovementPurpose;
 import com.quantummd.quantumledger.entity.MovementType;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import com.quantummd.quantumledger.service.AccountService;
 import com.quantummd.quantumledger.service.MovementService;
 import com.quantummd.quantumledger.service.PendingCategorizationService;
@@ -22,20 +21,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class CreateMovementUseCase {
-    private final UserChannelIdentityRepository channelIdentityRepository;
+    private final FinancialAccessGuard financialAccessGuard;
     private final AccountService accountService;
     private final MovementService movementService;
     private final PendingCategorizationService pendingCategorizationService;
     private final ResolveCategoryUseCase resolveCategoryUseCase;
 
     public CreateMovementUseCase(
-            UserChannelIdentityRepository channelIdentityRepository,
+            FinancialAccessGuard financialAccessGuard,
             AccountService accountService,
             MovementService movementService,
             PendingCategorizationService pendingCategorizationService,
             ResolveCategoryUseCase resolveCategoryUseCase
     ) {
-        this.channelIdentityRepository = channelIdentityRepository;
+        this.financialAccessGuard = financialAccessGuard;
         this.accountService = accountService;
         this.movementService = movementService;
         this.pendingCategorizationService = pendingCategorizationService;
@@ -49,8 +48,12 @@ public class CreateMovementUseCase {
                 + ", externalId=" + input.externalId()
                 + ", amount=" + input.amount()
                 + ", accountAlias='" + input.accountAlias() + "'");
-        UserChannelIdentity identity = findIdentity(input.channel(), input.externalId());
-        FinancialProfile profile = activeProfile(identity);
+        AuthorizedFinancialContext context = financialAccessGuard.requireAuthorizedProfile(
+                input.channel(),
+                input.externalId()
+        );
+        UserChannelIdentity identity = context.identity();
+        FinancialProfile profile = context.profile();
         Account account = accountService
                 .findByAlias(profile, input.accountAlias())
                 .orElseThrow(() -> new IllegalArgumentException("No encontré esa cuenta. Usa /cuenta lista para revisar tus cuentas."));
@@ -94,19 +97,5 @@ public class CreateMovementUseCase {
                 categoryResolution.confidence(),
                 categoryResolution.message()
         );
-    }
-
-    private UserChannelIdentity findIdentity(Channel channel, String externalId) {
-        return channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
-    }
-
-    private FinancialProfile activeProfile(UserChannelIdentity identity) {
-        FinancialProfile profile = identity.getActiveProfile();
-        if (profile == null) {
-            throw new IllegalArgumentException("Primero debes iniciar con /start.");
-        }
-
-        return profile;
     }
 }

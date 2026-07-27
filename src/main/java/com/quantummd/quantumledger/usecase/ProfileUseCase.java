@@ -1,13 +1,10 @@
 package com.quantummd.quantumledger.usecase;
 
+import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileResponse;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileUpdate;
 import com.quantummd.quantumledger.entity.Channel;
-import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.PendingAction;
-import com.quantummd.quantumledger.entity.UserChannelIdentity;
-import com.quantummd.quantumledger.repository.FinancialProfileRepository;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import com.quantummd.quantumledger.service.ProfileService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,17 +13,14 @@ import java.math.BigDecimal;
 
 @Component
 public class ProfileUseCase {
-    private final UserChannelIdentityRepository channelIdentityRepository;
-    private final FinancialProfileRepository financialProfileRepository;
+    private final FinancialAccessGuard financialAccessGuard;
     private final ProfileService profileService;
 
     public ProfileUseCase(
-            UserChannelIdentityRepository channelIdentityRepository,
-            FinancialProfileRepository financialProfileRepository,
+            FinancialAccessGuard financialAccessGuard,
             ProfileService profileService
     ) {
-        this.channelIdentityRepository = channelIdentityRepository;
-        this.financialProfileRepository = financialProfileRepository;
+        this.financialAccessGuard = financialAccessGuard;
         this.profileService = profileService;
     }
 
@@ -35,9 +29,9 @@ public class ProfileUseCase {
         System.out.println("[ProfileUseCase] checking pending initial setup: channel="
                 + channel
                 + ", externalId=" + externalId);
-        return channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .map(identity -> identity.getPendingAction() == PendingAction.INITIAL_PROFILE_SETUP)
-                .orElse(false);
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        return context.identity().getPendingAction() == PendingAction.INITIAL_PROFILE_SETUP;
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +39,9 @@ public class ProfileUseCase {
         System.out.println("[ProfileUseCase] get profile started: channel="
                 + channel
                 + ", externalId=" + externalId);
-        return profileService.getProfile(findActiveProfile(channel, externalId));
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        return profileService.getProfile(context.profile());
     }
 
     @Transactional
@@ -53,7 +49,9 @@ public class ProfileUseCase {
         System.out.println("[ProfileUseCase] update profile started: channel="
                 + channel
                 + ", externalId=" + externalId);
-        profileService.updateProfile(findActiveProfile(channel, externalId), update);
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        profileService.updateProfile(context.profile(), update);
     }
 
     @Transactional
@@ -68,34 +66,16 @@ public class ProfileUseCase {
         System.out.println("[ProfileUseCase] configure initial profile started: channel="
                 + channel
                 + ", externalId=" + externalId);
-        UserChannelIdentity identity = findIdentity(channel, externalId);
-        FinancialProfile profile = findActiveProfile(identity);
-        profileService.updateProfile(profile, new ProfileUpdate(
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        profileService.updateProfile(context.profile(), new ProfileUpdate(
                 name,
                 periodStartDay,
                 monthlyBudget,
                 savingsFloor
         ));
-        identity.setPendingAction(null);
-        System.out.println("[ProfileUseCase] initial profile configured: profileId=" + profile.getId());
-    }
-
-    private FinancialProfile findActiveProfile(Channel channel, String externalId) {
-        return findActiveProfile(findIdentity(channel, externalId));
-    }
-
-    private FinancialProfile findActiveProfile(UserChannelIdentity identity) {
-        FinancialProfile profile = identity.getActiveProfile();
-        if (profile == null) {
-            throw new IllegalArgumentException("Primero debes iniciar con /start.");
-        }
-
-        return financialProfileRepository.findByIdAndUser(profile.getId(), identity.getUser())
-                .orElseThrow(() -> new IllegalArgumentException("El perfil financiero activo no está autorizado para este usuario."));
-    }
-
-    private UserChannelIdentity findIdentity(Channel channel, String externalId) {
-        return channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
+        context.identity().setPendingAction(null);
+        System.out.println("[ProfileUseCase] initial profile configured: profileId="
+                + context.profile().getId());
     }
 }

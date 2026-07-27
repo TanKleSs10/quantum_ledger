@@ -1,11 +1,9 @@
 package com.quantummd.quantumledger.usecase;
 
+import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
 import com.quantummd.quantumledger.entity.Channel;
-import com.quantummd.quantumledger.entity.FinancialProfile;
-import com.quantummd.quantumledger.entity.UserChannelIdentity;
-import com.quantummd.quantumledger.repository.UserChannelIdentityRepository;
 import com.quantummd.quantumledger.service.AccountService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,14 +13,14 @@ import java.util.List;
 
 @Component
 public class AccountUseCase {
-    private final UserChannelIdentityRepository channelIdentityRepository;
+    private final FinancialAccessGuard financialAccessGuard;
     private final AccountService accountService;
 
     public AccountUseCase(
-            UserChannelIdentityRepository channelIdentityRepository,
+            FinancialAccessGuard financialAccessGuard,
             AccountService accountService
     ) {
-        this.channelIdentityRepository = channelIdentityRepository;
+        this.financialAccessGuard = financialAccessGuard;
         this.accountService = accountService;
     }
 
@@ -39,8 +37,10 @@ public class AccountUseCase {
                 + channel
                 + ", externalId=" + externalId
                 + ", alias='" + alias + "'");
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.createAccount(
-                findActiveProfile(channel, externalId),
+                context.profile(),
                 alias,
                 accountType,
                 lastFourDigits,
@@ -53,7 +53,9 @@ public class AccountUseCase {
         System.out.println("[AccountUseCase] list active accounts started: channel="
                 + channel
                 + ", externalId=" + externalId);
-        return accountService.listActiveAccounts(findActiveProfile(channel, externalId));
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        return accountService.listActiveAccounts(context.profile());
     }
 
     @Transactional
@@ -62,18 +64,8 @@ public class AccountUseCase {
                 + channel
                 + ", externalId=" + externalId
                 + ", alias='" + alias + "'");
-        return accountService.deactivateAccount(findActiveProfile(channel, externalId), alias);
-    }
-
-    private FinancialProfile findActiveProfile(Channel channel, String externalId) {
-        UserChannelIdentity identity = channelIdentityRepository.findByChannelAndExternalId(channel, externalId)
-                .orElseThrow(() -> new IllegalArgumentException("Primero debes iniciar con /start."));
-        FinancialProfile profile = identity.getActiveProfile();
-        if (profile == null) {
-            throw new IllegalArgumentException("Primero debes iniciar con /start.");
-        }
-
-        System.out.println("[AccountUseCase] active profile found: profileId=" + profile.getId());
-        return profile;
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        return accountService.deactivateAccount(context.profile(), alias);
     }
 }
