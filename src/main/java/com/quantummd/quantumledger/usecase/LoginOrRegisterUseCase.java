@@ -32,8 +32,7 @@ public class LoginOrRegisterUseCase {
     @Transactional
     public LoginResult loginOrRegister(Channel channel, String externalId) {
         System.out.println("[LoginOrRegisterUseCase] loginOrRegister started: channel="
-                + channel
-                + ", externalId=" + externalId);
+                + channel);
         return loginService.findIdentity(channel, externalId)
                 .map(identity -> loginExisting(identity))
                 .orElseGet(() -> registerNew(channel, externalId));

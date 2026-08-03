@@ -21,10 +21,8 @@ public class MessageRouterService {
     }
 
     public String route(IncomingMessageDTO in) {
-        System.out.println("[MessageRouterService] route input: channel="
+        System.out.println("[MessageRouterService] routing message: channel="
                 + in.channel()
-                + ", externalUserId=" + in.externalUserId()
-                + ", rawText='" + in.rawText() + "'"
                 + ", isCommand=" + in.isCommand());
 
         String text = in.rawText() == null ? "" : in.rawText().trim();
@@ -35,10 +33,8 @@ public class MessageRouterService {
         }
 
         if (in.isCommand()) {
-            System.out.println("[MessageRouterService] command detected. Resolving command for text='" + text + "'");
-            String response = commandFactory.resolve(text).execute(in);
-            System.out.println("[MessageRouterService] command response='" + response + "'");
-            return response;
+            System.out.println("[MessageRouterService] command detected.");
+            return commandFactory.resolve(text).execute(in);
         }
 
         if (movementImportInputService.looksLikeBatch(text)) {

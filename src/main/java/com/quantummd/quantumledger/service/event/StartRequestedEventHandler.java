@@ -27,8 +27,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
     @Override
     public String handle(StartRequestedEvent event) {
         System.out.println("[StartRequestedEventHandler] handling start request: channel="
-                + event.channel()
-                + ", externalUserId=" + event.externalUserId());
+                + event.channel());
         LoginResult result = loginOrRegisterUseCase.loginOrRegister(event.channel(), event.externalUserId());
 
         if (result.authorizationStatus() == AuthorizationStatus.PENDING) {

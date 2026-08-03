@@ -9,8 +9,7 @@ public class HelpCommand implements ChatCommand {
     @Override
     public String execute(IncomingMessageDTO incoming) {
         System.out.println("[HelpCommand] executing /ayuda for channel="
-                + incoming.channel()
-                + ", externalUserId=" + incoming.externalUserId());
+                + incoming.channel());
 
         return """
                 Claro, te ayudo a ubicarte.

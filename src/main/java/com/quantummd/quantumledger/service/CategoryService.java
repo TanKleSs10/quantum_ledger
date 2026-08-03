@@ -113,7 +113,6 @@ public class CategoryService {
         categoryKeyword.setConfirmedAt(LocalDateTime.now());
         categoryKeywordRepository.save(categoryKeyword);
         System.out.println("[CategoryService] category keyword saved: categoryId="
-                + category.getId()
-                + ", keyword='" + normalizedKeyword + "'");
+                + category.getId());
     }
 }

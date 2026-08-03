@@ -23,8 +23,6 @@ public class ChatInboundService {
 
         System.out.println("[ChatInboundService] inbound message received: channel="
                 + normalized.channel()
-                + ", externalUserId=" + normalized.externalUserId()
-                + ", rawText='" + normalized.rawText() + "'"
                 + ", isCommand=" + normalized.isCommand());
 
         return messageRouterService.route(normalized);

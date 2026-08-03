@@ -29,7 +29,6 @@ public class MovementService {
     public Movement create(CreateMovementRequest request) {
         System.out.println("[MovementService] creating movement: profileId="
                 + request.financialProfile().getId()
-                + ", amount=" + request.amount()
                 + ", movementType=" + request.movementType());
 
         Movement movement = new Movement();

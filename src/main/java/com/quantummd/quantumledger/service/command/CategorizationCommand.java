@@ -19,9 +19,7 @@ public class CategorizationCommand implements ChatCommand {
     @Override
     public String execute(IncomingMessageDTO incoming) {
         String payload = commandPayload(incoming.rawText());
-        System.out.println("[CategorizationCommand] executing /categoria: externalUserId="
-                + incoming.externalUserId()
-                + ", payload='" + payload + "'");
+        System.out.println("[CategorizationCommand] executing /categoria.");
 
         if (payload.isBlank() || payload.equalsIgnoreCase("ayuda")) {
             return help();
@@ -57,8 +55,7 @@ public class CategorizationCommand implements ChatCommand {
 
             return formatResult(result);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[CategorizationCommand] categorization failed: error='"
-                    + exception.getMessage() + "'");
+            System.out.println("[CategorizationCommand] categorization failed.");
             return exception.getMessage();
         }
     }

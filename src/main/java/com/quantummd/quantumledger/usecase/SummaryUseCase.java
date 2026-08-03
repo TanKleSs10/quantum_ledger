@@ -32,8 +32,7 @@ public class SummaryUseCase {
     @Transactional(readOnly = true)
     public SummaryData getCurrentPeriodSummary(Channel channel, String externalId) {
         System.out.println("[SummaryUseCase] get current period summary started: channel="
-                + channel
-                + ", externalId=" + externalId);
+                + channel);
 
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);

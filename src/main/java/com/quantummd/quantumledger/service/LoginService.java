@@ -47,8 +47,7 @@ public class LoginService {
     public UserChannelIdentity saveIdentity(UserChannelIdentity identity) {
         System.out.println("[LoginService] saving channel identity: userId="
                 + identity.getUser().getId()
-                + ", channel=" + identity.getChannel()
-                + ", externalId=" + identity.getExternalId());
+                + ", channel=" + identity.getChannel());
         UserChannelIdentity savedIdentity = channelIdentityRepository.save(identity);
         System.out.println("[LoginService] channel identity saved: authorizationStatus="
                 + savedIdentity.getAuthorizationStatus());

@@ -25,8 +25,7 @@ public class ExpensesCommand implements ChatCommand {
         String raw = commandPayload(incoming.rawText());
         System.out.println("[ExpensesCommand] executing /gastos for channel="
                 + incoming.channel()
-                + ", externalUserId=" + incoming.externalUserId()
-                + ", raw='" + raw + "'");
+                + ", hasLimit=" + !raw.isBlank());
 
         int limit;
         try {
@@ -42,7 +41,7 @@ public class ExpensesCommand implements ChatCommand {
             System.out.println("[ExpensesCommand] invalid limit received");
             return "La cantidad debe ser un número entero. Ejemplo: /gastos 10";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ExpensesCommand] list expenses failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ExpensesCommand] list expenses failed.");
             return exception.getMessage();
         }
     }

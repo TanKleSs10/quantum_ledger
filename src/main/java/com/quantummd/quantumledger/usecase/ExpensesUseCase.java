@@ -26,7 +26,6 @@ public class ExpensesUseCase {
     public ExpenseListResponse listCurrentPeriodExpenses(Channel channel, String externalId, Integer limit) {
         System.out.println("[ExpensesUseCase] list current period expenses started: channel="
                 + channel
-                + ", externalId=" + externalId
                 + ", limit=" + limit);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);

@@ -155,8 +155,7 @@ public class CategorySeed implements ApplicationRunner {
             if (existing != null) {
                 if (activeKeywordIds.contains(existing.getId())
                         && !existing.getCategory().getId().equals(category.getId())) {
-                    System.out.println("[CategorySeed] skipped duplicate catalog keyword='"
-                            + normalizedKeyword + "', category=" + category.getSystemKey());
+                    System.out.println("[CategorySeed] skipped duplicate catalog keyword.");
                     continue;
                 }
                 if (!existing.getCategory().getId().equals(category.getId()) || !existing.isActive()) {

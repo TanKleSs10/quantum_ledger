@@ -30,14 +30,12 @@ public class AccountService {
             BigDecimal creditLimit
     ) {
         System.out.println("[AccountService] create account started: profileId="
-                + profile.getId()
-                + ", alias='" + alias + "'");
+                + profile.getId());
         String normalizedAlias = requireAlias(alias);
 
         if (accountRepository.existsByFinancialProfileAndAlias(profile, normalizedAlias)) {
             System.out.println("[AccountService] duplicate account alias: profileId="
-                    + profile.getId()
-                    + ", alias='" + normalizedAlias + "'");
+                    + profile.getId());
             throw new IllegalArgumentException("Ya existe una cuenta con alias: " + normalizedAlias);
         }
 
@@ -52,8 +50,7 @@ public class AccountService {
         Account savedAccount = accountRepository.save(account);
         System.out.println("[AccountService] account saved: accountId="
                 + savedAccount.getId()
-                + ", profileId=" + profile.getId()
-                + ", alias='" + savedAccount.getAlias() + "'");
+                + ", profileId=" + profile.getId());
         return savedAccount;
     }
 
@@ -81,8 +78,7 @@ public class AccountService {
     @Transactional
     public Account deactivateAccount(FinancialProfile profile, String alias) {
         System.out.println("[AccountService] deactivate account started: profileId="
-                + profile.getId()
-                + ", alias='" + alias + "'");
+                + profile.getId());
         String normalizedAlias = requireAlias(alias);
         Account account = accountRepository.findByFinancialProfileAndAlias(profile, normalizedAlias)
                 .orElseThrow(() -> new IllegalArgumentException("No existe una cuenta con alias: " + normalizedAlias));
@@ -90,8 +86,7 @@ public class AccountService {
         account.setActive(false);
         System.out.println("[AccountService] account deactivated: accountId="
                 + account.getId()
-                + ", profileId=" + profile.getId()
-                + ", alias='" + normalizedAlias + "'");
+                + ", profileId=" + profile.getId());
 
         return account;
     }

@@ -23,8 +23,7 @@ public class SummaryCommand implements ChatCommand {
         String raw = commandPayload(incoming.rawText());
         System.out.println("[SummaryCommand] executing /resumen for channel="
                 + incoming.channel()
-                + ", externalUserId=" + incoming.externalUserId()
-                + ", raw='" + raw + "'");
+                + ", hasArguments=" + !raw.isBlank());
 
         if (!raw.isBlank()) {
             return "/resumen no recibe parámetros por el momento.";
@@ -38,7 +37,7 @@ public class SummaryCommand implements ChatCommand {
 
             return formatSummary(summaryData);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[SummaryCommand] summary failed: error='" + exception.getMessage() + "'");
+            System.out.println("[SummaryCommand] summary failed.");
             return exception.getMessage();
         }
     }

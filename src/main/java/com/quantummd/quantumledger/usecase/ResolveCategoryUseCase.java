@@ -41,9 +41,7 @@ public class ResolveCategoryUseCase {
             String accountAlias
     ) {
         System.out.println("[ResolveCategoryUseCase] resolving category: profileId="
-                + profile.getId()
-                + ", amount=" + amount
-                + ", accountAlias='" + accountAlias + "'");
+                + profile.getId());
 
         List<String> keywordCandidates = keywordCandidates(description);
         Optional<CategoryResolution> deterministic = resolveByKeyword(profile, keywordCandidates);
@@ -80,8 +78,7 @@ public class ResolveCategoryUseCase {
 
     private CategoryResolution resolvedByKeyword(CategoryKeyword keyword) {
         System.out.println("[ResolveCategoryUseCase] category resolved by keyword: categoryId="
-                + keyword.getCategory().getId()
-                + ", keyword='" + keyword.getKeyword() + "'");
+                + keyword.getCategory().getId());
         return CategoryResolution.resolved(keyword.getCategory(), keyword.getKeyword());
     }
 
@@ -115,7 +112,7 @@ public class ResolveCategoryUseCase {
                 movementInput(description, amount, accountAlias)
         ), CategoryAiSuggestion.class);
         if (!aiResult.successful()) {
-            System.out.println("[ResolveCategoryUseCase] category pending: " + aiResult.message());
+            System.out.println("[ResolveCategoryUseCase] category pending: provider request unsuccessful.");
             return CategoryResolution.pending(null, aiResult.message());
         }
 
@@ -145,8 +142,7 @@ public class ResolveCategoryUseCase {
             String message = "Te sugiero la categoría " + category.getName() + ".";
             return CategoryResolution.suggested(category, keyword, confidence, message);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ResolveCategoryUseCase] invalid AI response: error='"
-                    + exception.getMessage() + "'");
+            System.out.println("[ResolveCategoryUseCase] invalid AI response.");
             return CategoryResolution.pending(null, INVALID_AI_RESPONSE_MESSAGE);
         }
     }

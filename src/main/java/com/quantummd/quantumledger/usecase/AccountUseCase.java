@@ -34,9 +34,7 @@ public class AccountUseCase {
             BigDecimal creditLimit
     ) {
         System.out.println("[AccountUseCase] create account started: channel="
-                + channel
-                + ", externalId=" + externalId
-                + ", alias='" + alias + "'");
+                + channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.createAccount(
@@ -51,8 +49,7 @@ public class AccountUseCase {
     @Transactional(readOnly = true)
     public List<Account> listActiveAccounts(Channel channel, String externalId) {
         System.out.println("[AccountUseCase] list active accounts started: channel="
-                + channel
-                + ", externalId=" + externalId);
+                + channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.listActiveAccounts(context.profile());
@@ -61,9 +58,7 @@ public class AccountUseCase {
     @Transactional
     public Account deactivateAccount(Channel channel, String externalId, String alias) {
         System.out.println("[AccountUseCase] deactivate account started: channel="
-                + channel
-                + ", externalId=" + externalId
-                + ", alias='" + alias + "'");
+                + channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.deactivateAccount(context.profile(), alias);

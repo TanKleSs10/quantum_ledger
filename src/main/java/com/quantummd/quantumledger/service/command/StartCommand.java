@@ -16,11 +16,8 @@ public class StartCommand implements ChatCommand{
     @Override
     public String execute(IncomingMessageDTO incoming) {
         System.out.println("[StartCommand] executing /start for channel="
-                + incoming.channel()
-                + ", externalUserId=" + incoming.externalUserId());
+                + incoming.channel());
 
-        String response = eventBus.publish(new StartRequestedEvent(incoming.channel(), incoming.externalUserId()));
-        System.out.println("[StartCommand] response='" + response + "'");
-        return response;
+        return eventBus.publish(new StartRequestedEvent(incoming.channel(), incoming.externalUserId()));
     }
 }

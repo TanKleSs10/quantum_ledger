@@ -19,7 +19,7 @@ public class TelegramMessageSenderService implements MessageSenderService {
             throw new IllegalStateException("telegram.bot-token no está configurado.");
         }
 
-        System.out.println("[TelegramMessageSenderService] bot token configured=" + maskedToken());
+        System.out.println("[TelegramMessageSenderService] bot token configured.");
     }
 
     @Override
@@ -29,9 +29,7 @@ public class TelegramMessageSenderService implements MessageSenderService {
             return;
         }
 
-        System.out.println("[TelegramMessageSenderService] sending message: externalUserId="
-                + externalUserId
-                + ", textLength=" + (text == null ? 0 : text.length()));
+        System.out.println("[TelegramMessageSenderService] sending message.");
 
         try {
             restClient.post()
@@ -41,19 +39,10 @@ public class TelegramMessageSenderService implements MessageSenderService {
                     .toBodilessEntity();
             System.out.println("[TelegramMessageSenderService] message sent");
         } catch (RuntimeException exception) {
-            System.out.println("[TelegramMessageSenderService] message send failed: error='"
-                    + exception.getMessage()
-                    + "'");
+            System.out.println("[TelegramMessageSenderService] message send failed: errorType="
+                    + exception.getClass().getSimpleName());
             throw exception;
         }
-    }
-
-    private String maskedToken() {
-        if (botToken.length() <= 8) {
-            return "****";
-        }
-
-        return botToken.substring(0, 4) + "****" + botToken.substring(botToken.length() - 4);
     }
 
     private record SendMessageRequest(String chat_id, String text) {

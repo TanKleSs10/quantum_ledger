@@ -47,7 +47,7 @@ public class ChatCommandFactory {
     }
 
     private String unknownCommand(IncomingMessageDTO incoming) {
-        System.out.println("[ChatCommandFactory] unknown command received. rawText='" + incoming.rawText() + "'");
+        System.out.println("[ChatCommandFactory] unknown command received.");
         return "No reconozco ese comando. Usa /ayuda para ver las opciones disponibles.";
     }
 

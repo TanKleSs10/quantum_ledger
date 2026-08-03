@@ -21,9 +21,7 @@ public class ProfileCommand implements ChatCommand {
     public String execute(IncomingMessageDTO incoming) {
         String text = incoming.rawText() == null ? "" : incoming.rawText().trim();
         String[] commandParts = text.split("\\s+", 3);
-        System.out.println("[ProfileCommand] executing /perfil: externalUserId="
-                + incoming.externalUserId()
-                + ", rawText='" + text + "'");
+        System.out.println("[ProfileCommand] executing /perfil.");
 
         if (commandParts.length < 2) {
             return showProfile(incoming);
@@ -54,7 +52,7 @@ public class ProfileCommand implements ChatCommand {
 
             return formatProfile(profile);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] show profile failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] show profile failed.");
             return exception.getMessage();
         }
     }
@@ -124,7 +122,7 @@ public class ProfileCommand implements ChatCommand {
             System.out.println("[ProfileCommand] config rejected: invalid numeric value");
             return "El corte, presupuesto y ahorro deben ser números. Ejemplo: /perfil config Diego, 15, 12000, 3000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] config failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] config failed.");
             return exception.getMessage();
         }
 
@@ -152,7 +150,7 @@ public class ProfileCommand implements ChatCommand {
                     new ProfileUpdate(cleanedText(raw), null, null, null)
             );
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update name failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] update name failed.");
             return exception.getMessage();
         }
 
@@ -177,7 +175,7 @@ public class ProfileCommand implements ChatCommand {
             System.out.println("[ProfileCommand] update period start day rejected: invalid number");
             return "El día de corte debe ser un número entre 1 y 31. Ejemplo: /perfil corte 15";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update period start day failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] update period start day failed.");
             return exception.getMessage();
         }
 
@@ -202,7 +200,7 @@ public class ProfileCommand implements ChatCommand {
             System.out.println("[ProfileCommand] update monthly budget rejected: invalid number");
             return "El presupuesto mensual debe ser un número. Ejemplo: /perfil presupuesto 12000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update monthly budget failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] update monthly budget failed.");
             return exception.getMessage();
         }
 
@@ -227,7 +225,7 @@ public class ProfileCommand implements ChatCommand {
             System.out.println("[ProfileCommand] update savings floor rejected: invalid number");
             return "El ahorro objetivo debe ser un número. Ejemplo: /perfil ahorro 3000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update savings floor failed: error='" + exception.getMessage() + "'");
+            System.out.println("[ProfileCommand] update savings floor failed.");
             return exception.getMessage();
         }
 

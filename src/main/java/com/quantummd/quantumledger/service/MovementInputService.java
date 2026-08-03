@@ -74,11 +74,7 @@ public class MovementInputService {
         try {
             ValidatedMovementInput movementInput = parser.parseMovement(in.rawText());
 
-            System.out.println("[MovementInputService] movement parsed: date="
-                    + movementInput.date()
-                    + ", amount=" + movementInput.amount()
-                    + ", account='" + movementInput.account() + "'"
-                    + ", description='" + movementInput.description() + "'");
+            System.out.println("[MovementInputService] movement parsed successfully.");
 
             MovementResult result = createMovementUseCase.createExpense(new CreateExpenseInput(
                     in.channel(),

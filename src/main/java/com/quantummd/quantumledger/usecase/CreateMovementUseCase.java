@@ -50,10 +50,7 @@ public class CreateMovementUseCase {
 
     public MovementResult createExpense(CreateExpenseInput input) {
         System.out.println("[CreateMovementUseCase] create expense started: channel="
-                + input.channel()
-                + ", externalId=" + input.externalId()
-                + ", amount=" + input.amount()
-                + ", accountAlias='" + input.accountAlias() + "'");
+                + input.channel());
         AuthorizedFinancialContext context = financialAccessGuard.requireAuthorizedProfile(
                 input.channel(),
                 input.externalId()

@@ -24,9 +24,7 @@ public class AccountCommand implements ChatCommand {
     public String execute(IncomingMessageDTO incoming) {
         String text = incoming.rawText() == null ? "" : incoming.rawText().trim();
         String[] commandParts = text.split("\\s+", 3);
-        System.out.println("[AccountCommand] executing /cuenta: externalUserId="
-                + incoming.externalUserId()
-                + ", rawText='" + text + "'");
+        System.out.println("[AccountCommand] executing /cuenta.");
 
         if (commandParts.length < 2 || commandParts.length > 3) {
             System.out.println("[AccountCommand] no subcommand received. Returning help.");
@@ -131,11 +129,11 @@ public class AccountCommand implements ChatCommand {
                     null
             );
         } catch (IllegalArgumentException exception) {
-            System.out.println("[AccountCommand] create account failed: error='" + exception.getMessage() + "'");
+            System.out.println("[AccountCommand] create account failed.");
             return exception.getMessage();
         }
 
-        System.out.println("[AccountCommand] account created: alias='" + alias + "'");
+        System.out.println("[AccountCommand] account created.");
         return "Cuenta creada: " + alias;
     }
 
@@ -147,7 +145,7 @@ public class AccountCommand implements ChatCommand {
         try {
             accounts = accountUseCase.listActiveAccounts(channel, in.externalUserId());
         } catch (IllegalArgumentException exception) {
-            System.out.println("[AccountCommand] list accounts failed: error='" + exception.getMessage() + "'");
+            System.out.println("[AccountCommand] list accounts failed.");
             return exception.getMessage();
         }
 
@@ -205,11 +203,11 @@ public class AccountCommand implements ChatCommand {
         try {
             accountUseCase.deactivateAccount(channel, in.externalUserId(), alias);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[AccountCommand] delete account failed: error='" + exception.getMessage() + "'");
+            System.out.println("[AccountCommand] delete account failed.");
             return exception.getMessage();
         }
 
-        System.out.println("[AccountCommand] account deactivated: alias='" + alias + "'");
+        System.out.println("[AccountCommand] account deactivated.");
         return "Listo, desactivé la cuenta: " + alias;
     }
 }
