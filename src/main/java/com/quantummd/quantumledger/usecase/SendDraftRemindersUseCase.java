@@ -8,6 +8,7 @@ import com.quantummd.quantumledger.entity.NotificationType;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.MovementDraftService;
 import com.quantummd.quantumledger.service.NotificationQueueService;
+import com.quantummd.quantumledger.service.observability.OperationalMetrics;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.springframework.stereotype.Component;
 
@@ -18,15 +19,18 @@ public class SendDraftRemindersUseCase {
     private final NotificationQueueService notificationQueueService;
     private final MovementDraftService movementDraftService;
     private final MessageSenderService messageSenderService;
+    private final OperationalMetrics metrics;
 
     public SendDraftRemindersUseCase(
             NotificationQueueService notificationQueueService,
             MovementDraftService movementDraftService,
-            MessageSenderService messageSenderService
+            MessageSenderService messageSenderService,
+            OperationalMetrics metrics
     ) {
         this.notificationQueueService = notificationQueueService;
         this.movementDraftService = movementDraftService;
         this.messageSenderService = messageSenderService;
+        this.metrics = metrics;
     }
 
     public int sendDue(LocalDateTime now) {
@@ -34,6 +38,7 @@ public class SendDraftRemindersUseCase {
         for (NotificationQueueItem item : notificationQueueService.findDue(now)) {
             if (!isEligible(item, now)) {
                 notificationQueueService.cancel(item);
+                metrics.reminderCancelled();
                 continue;
             }
 
@@ -45,9 +50,11 @@ public class SendDraftRemindersUseCase {
                         reminder(item.getMovementDraft())
                 );
                 notificationQueueService.markSent(item, now);
+                metrics.reminderSent();
                 sent++;
             } catch (RuntimeException exception) {
                 notificationQueueService.markFailed(item, exception.getClass().getSimpleName());
+                metrics.reminderFailed();
             }
         }
         return sent;

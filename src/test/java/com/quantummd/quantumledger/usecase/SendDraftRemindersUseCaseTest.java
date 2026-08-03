@@ -9,6 +9,7 @@ import com.quantummd.quantumledger.entity.NotificationType;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.MovementDraftService;
 import com.quantummd.quantumledger.service.NotificationQueueService;
+import com.quantummd.quantumledger.service.observability.OperationalMetrics;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.junit.jupiter.api.Test;
 
@@ -27,8 +28,9 @@ class SendDraftRemindersUseCaseTest {
     private final NotificationQueueService queueService = mock(NotificationQueueService.class);
     private final MovementDraftService draftService = mock(MovementDraftService.class);
     private final MessageSenderService senderService = mock(MessageSenderService.class);
+    private final OperationalMetrics metrics = mock(OperationalMetrics.class);
     private final SendDraftRemindersUseCase useCase =
-            new SendDraftRemindersUseCase(queueService, draftService, senderService);
+            new SendDraftRemindersUseCase(queueService, draftService, senderService, metrics);
 
     @Test
     void sendsReminderForAuthorizedOpenDraft() {

@@ -8,6 +8,7 @@ import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramUpdateDTO;
 import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.service.InboundEventService;
 import com.quantummd.quantumledger.service.inbound.ChatInboundService;
+import com.quantummd.quantumledger.service.observability.OperationalMetrics;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -25,10 +26,12 @@ class WebhookTest {
     private final ChatInboundService chatInboundService = mock(ChatInboundService.class);
     private final MessageSenderService messageSenderService = mock(MessageSenderService.class);
     private final InboundEventService inboundEventService = mock(InboundEventService.class);
+    private final OperationalMetrics metrics = mock(OperationalMetrics.class);
     private final Webhook webhook = new Webhook(
             chatInboundService,
             messageSenderService,
             inboundEventService,
+            metrics,
             "expected-secret"
     );
 

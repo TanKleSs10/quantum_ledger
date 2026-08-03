@@ -29,3 +29,17 @@ spring:
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN}
   webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+
+management:
+  server:
+    address: ${MANAGEMENT_SERVER_ADDRESS:127.0.0.1}
+    port: ${MANAGEMENT_SERVER_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
