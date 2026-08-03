@@ -2,6 +2,7 @@ package com.quantummd.quantumledger.usecase;
 
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategorizationResult;
+import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryList;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
@@ -18,6 +19,9 @@ import com.quantummd.quantumledger.service.PendingCategorizationService;
 import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
 
 @Component
 public class CategorizationUseCase {
@@ -39,6 +43,33 @@ public class CategorizationUseCase {
         this.categoryService = categoryService;
         this.movementService = movementService;
         this.resolveCategoryUseCase = resolveCategoryUseCase;
+    }
+
+    @Transactional(readOnly = true)
+    public CategoryList listCategories(
+            Channel channel,
+            String externalId,
+            String parentName
+    ) {
+        AuthorizedFinancialContext context =
+                financialAccessGuard.requireAuthorizedProfile(channel, externalId);
+        List<Category> categories =
+                categoryService.findAvailableForProfile(context.profile(), CategoryType.EXPENSE);
+
+        if (parentName == null || parentName.isBlank()) {
+            return new CategoryList(null, categoryNames(categories, null));
+        }
+
+        String normalizedParentName = TextNormalizers.matchingKeyword(parentName);
+        Category parent = categories.stream()
+                .filter(category -> category.getParent() == null)
+                .filter(category -> category.getNormalizedName().equals(normalizedParentName))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No encontré ese grupo de categorías. Usa /categoria listar para consultar los disponibles."
+                ));
+
+        return new CategoryList(parent.getName(), categoryNames(categories, parent.getId()));
     }
 
     @Transactional
@@ -83,19 +114,11 @@ public class CategorizationUseCase {
         PendingCategorization pending = pendingService.findOpen(context.profile(), movementCode);
         validatePendingMovement(pending);
 
-        Category category = categoryService.findAvailableByName(
-                        context.profile(),
-                        CategoryType.EXPENSE,
-                        categoryName
-                )
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No encontré una categoría de gasto activa con el nombre indicado."
-                ));
+        Category category = findCategory(context, categoryName);
 
         return confirm(context, pending, category);
     }
 
-    @Transactional
     public CategorizationResult suggest(
             Channel channel,
             String externalId,
@@ -186,5 +209,57 @@ public class CategorizationUseCase {
         if (movement.getCategorizationStatus() != CategorizationStatus.PENDING) {
             throw new IllegalArgumentException("El movimiento ya está categorizado.");
         }
+    }
+
+    private List<String> categoryNames(List<Category> categories, Long parentId) {
+        return categories.stream()
+                .filter(category -> parentId == null
+                        ? category.getParent() == null
+                        : category.getParent() != null && category.getParent().getId().equals(parentId))
+                .map(Category::getName)
+                .sorted(Comparator.naturalOrder())
+                .toList();
+    }
+
+    private Category findCategory(
+            AuthorizedFinancialContext context,
+            String categoryReference
+    ) {
+        String[] path = categoryReference.split("\\s*>\\s*", 2);
+        String parentName = path.length == 2 ? TextNormalizers.matchingKeyword(path[0]) : null;
+        String categoryName = TextNormalizers.matchingKeyword(path[path.length - 1]);
+
+        List<Category> available = categoryService.findAvailableByName(
+                        context.profile(),
+                        CategoryType.EXPENSE,
+                        categoryName
+                );
+        List<Category> matches = available
+                .stream()
+                .filter(category -> parentName == null
+                        || category.getParent() != null
+                        && category.getParent().getNormalizedName().equals(parentName))
+                .toList();
+
+        if (matches.isEmpty()) {
+            if (available.size() == 1 && available.getFirst().getParent() != null) {
+                Category category = available.getFirst();
+                throw new IllegalArgumentException(
+                        "Esa categoría pertenece a " + category.getParent().getName()
+                                + ". Usa: " + category.getParent().getName() + " > " + category.getName()
+                );
+            }
+            throw new IllegalArgumentException(
+                    "No encontré esa categoría de gasto. Usa /categoria listar para consultar las disponibles."
+            );
+        }
+        if (matches.size() > 1) {
+            throw new IllegalArgumentException(
+                    "Ese nombre existe en más de un grupo. Usa: Grupo > Opción. "
+                            + "Consulta /categoria listar para elegir el grupo correcto."
+            );
+        }
+
+        return matches.getFirst();
     }
 }

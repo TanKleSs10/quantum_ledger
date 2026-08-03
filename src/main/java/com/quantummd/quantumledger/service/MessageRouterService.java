@@ -8,10 +8,16 @@ import org.springframework.stereotype.Service;
 public class MessageRouterService {
     private final ChatCommandFactory commandFactory;
     private final MovementInputService movementInputService;
+    private final MovementImportInputService movementImportInputService;
 
-    public MessageRouterService(ChatCommandFactory commandFactory, MovementInputService movementInputService) {
+    public MessageRouterService(
+            ChatCommandFactory commandFactory,
+            MovementInputService movementInputService,
+            MovementImportInputService movementImportInputService
+    ) {
         this.commandFactory = commandFactory;
         this.movementInputService = movementInputService;
+        this.movementImportInputService = movementImportInputService;
     }
 
     public String route(IncomingMessageDTO in) {
@@ -33,6 +39,11 @@ public class MessageRouterService {
             String response = commandFactory.resolve(text).execute(in);
             System.out.println("[MessageRouterService] command response='" + response + "'");
             return response;
+        }
+
+        if (movementImportInputService.looksLikeBatch(text)) {
+            System.out.println("[MessageRouterService] multiline movement block detected.");
+            return movementImportInputService.handle(in);
         }
 
         System.out.println("[MessageRouterService] plain text received. Delegating to movement input.");

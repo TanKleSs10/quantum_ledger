@@ -3,6 +3,7 @@ package com.quantummd.quantumledger.service;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateMovementRequest;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.Category;
+import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.MovementPurpose;
 import com.quantummd.quantumledger.entity.MovementType;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Service
 public class MovementService {
@@ -31,7 +34,10 @@ public class MovementService {
 
         Movement movement = new Movement();
         movement.setFinancialProfile(request.financialProfile());
-        movement.setAccount(request.account());
+        movement.setCreatedFromIdentity(request.createdFromIdentity());
+        movement.setPublicCode(requirePublicCode(request.publicCode()));
+        movement.setSourceAccount(request.sourceAccount());
+        movement.setDestinationAccount(request.destinationAccount());
         movement.setCategory(request.category());
         movement.setCategorizationStatus(requireCategorizationStatus(request.categorizationStatus()));
         movement.setMovementType(requireMovementType(request.movementType()));
@@ -50,8 +56,30 @@ public class MovementService {
         return savedMovement;
     }
 
+    @Transactional(readOnly = true)
+    public boolean existsByPublicCode(FinancialProfile profile, String publicCode) {
+        return movementRepository.existsByFinancialProfileAndPublicCode(profile, publicCode);
+    }
+
+    @Transactional(readOnly = true)
+    public Movement findByPublicCode(FinancialProfile profile, String publicCode) {
+        String code = publicCode == null ? "" : publicCode.trim().toUpperCase(Locale.ROOT);
+        return movementRepository.findByFinancialProfileAndPublicCode(profile, code)
+                .orElseThrow(() -> new IllegalArgumentException("No encontré un movimiento con el código " + code + "."));
+    }
+
     @Transactional
-    public Movement confirmCategory(Movement movement, Category category) {
+    public Movement save(Movement movement) { return movementRepository.save(movement); }
+
+    @Transactional
+    public Movement voidMovement(Movement movement) {
+        movement.setStatus(com.quantummd.quantumledger.entity.MovementStatus.VOIDED);
+        movement.setVoidedAt(LocalDateTime.now());
+        return movementRepository.save(movement);
+    }
+
+    @Transactional
+    public void confirmCategory(Movement movement, Category category) {
         if (movement == null || category == null) {
             throw new IllegalArgumentException("El movimiento y la categoría son obligatorios.");
         }
@@ -62,7 +90,6 @@ public class MovementService {
         System.out.println("[MovementService] movement category confirmed: movementId="
                 + savedMovement.getId()
                 + ", categoryId=" + category.getId());
-        return savedMovement;
     }
 
     private CategorizationStatus requireCategorizationStatus(CategorizationStatus categorizationStatus) {
@@ -109,5 +136,14 @@ public class MovementService {
     private String requireRawInput(String rawInput) {
         String cleanedRawInput = TextNormalizers.trimmedOriginal(rawInput);
         return cleanedRawInput == null ? "" : cleanedRawInput;
+    }
+
+    private String requirePublicCode(String publicCode) {
+        String cleanedPublicCode = publicCode == null ? "" : publicCode.trim();
+        if (cleanedPublicCode.length() != 5) {
+            throw new IllegalArgumentException("El código público debe contener 5 caracteres.");
+        }
+
+        return cleanedPublicCode;
     }
 }

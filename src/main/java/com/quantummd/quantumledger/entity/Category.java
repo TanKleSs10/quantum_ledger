@@ -24,6 +24,9 @@ public class Category {
     @Column(name = "normalized_name", nullable = false, length = 50)
     private String normalizedName;
 
+    @Column(name = "system_key", unique = true, length = 60)
+    private String systemKey;
+
     @Column(nullable = false, length = 255)
     private String description;
 
@@ -103,6 +106,14 @@ public class Category {
 
     public void setNormalizedName(String normalizedName) {
         this.normalizedName = TextNormalizers.matchingKeyword(normalizedName);
+    }
+
+    public String getSystemKey() {
+        return systemKey;
+    }
+
+    public void setSystemKey(String systemKey) {
+        this.systemKey = TextNormalizers.enumKey(systemKey);
     }
 
     public String getDescription() {

@@ -82,6 +82,8 @@ public class ExpensesCommand implements ChatCommand {
 
         for (ExpenseResponse expense : expenses) {
             message.append("\n- ")
+                    .append(expense.publicCode())
+                    .append(" | ")
                     .append(expense.movementDate())
                     .append(" | $")
                     .append(formatAmount(expense.amount()))

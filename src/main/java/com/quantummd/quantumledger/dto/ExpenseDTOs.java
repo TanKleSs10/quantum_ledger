@@ -18,6 +18,7 @@ public final class ExpenseDTOs {
     }
 
     public record ExpenseResponse(
+            String publicCode,
             LocalDate movementDate,
             BigDecimal amount,
             String description,

@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class AccountServiceTest {
@@ -59,6 +60,35 @@ class AccountServiceTest {
                 null
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Ya existe una cuenta con alias: efectivo");
+    }
+
+    @Test
+    void createsDefaultCashAccountWhenProfileDoesNotHaveOne() {
+        FinancialProfile profile = profileFor(new User());
+        when(accountRepository.findByFinancialProfileAndAlias(profile, "efectivo"))
+                .thenReturn(Optional.empty());
+        when(accountRepository.existsByFinancialProfileAndAlias(profile, "efectivo"))
+                .thenReturn(false);
+        when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Account account = accountService.ensureDefaultCashAccount(profile);
+
+        assertThat(account.getAlias()).isEqualTo("efectivo");
+        assertThat(account.getAccountType()).isEqualTo(AccountType.EFECTIVO);
+        assertThat(account.isActive()).isTrue();
+    }
+
+    @Test
+    void keepsExistingDefaultCashAccountWithoutDuplicatingIt() {
+        FinancialProfile profile = profileFor(new User());
+        Account existing = new Account();
+        existing.setAlias("efectivo");
+        when(accountRepository.findByFinancialProfileAndAlias(profile, "efectivo"))
+                .thenReturn(Optional.of(existing));
+
+        assertThat(accountService.ensureDefaultCashAccount(profile)).isSameAs(existing);
+
+        verify(accountRepository, never()).save(any(Account.class));
     }
 
     @Test

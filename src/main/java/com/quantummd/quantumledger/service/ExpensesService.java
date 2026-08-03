@@ -82,10 +82,11 @@ public class ExpensesService {
 
     private ExpenseResponse entityToObject(Movement movement) {
         return new ExpenseResponse(
+                movement.getPublicCode(),
                 movement.getMovementDate(),
                 movement.getAmount(),
                 movement.getDescription(),
-                movement.getAccount().getAlias(),
+                movement.getSourceAccount().getAlias(),
                 movement.getCategory() == null ? "Pendiente" : movement.getCategory().getName(),
                 movement.getCategorizationStatus()
         );

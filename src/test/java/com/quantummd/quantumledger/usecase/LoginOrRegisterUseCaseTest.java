@@ -8,6 +8,7 @@ import com.quantummd.quantumledger.entity.PendingAction;
 import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.LoginService;
+import com.quantummd.quantumledger.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -19,11 +20,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class LoginOrRegisterUseCaseTest {
     private final LoginService loginService = mock(LoginService.class);
-    private final LoginOrRegisterUseCase useCase = new LoginOrRegisterUseCase(loginService);
+    private final AccountService accountService = mock(AccountService.class);
+    private final LoginOrRegisterUseCase useCase = new LoginOrRegisterUseCase(loginService, accountService);
 
     @Test
     void registersAuthorizedIdentityWithValidDefaultProfileForMvp() {
@@ -47,6 +50,7 @@ class LoginOrRegisterUseCaseTest {
         ArgumentCaptor<UserChannelIdentity> identityCaptor = ArgumentCaptor.forClass(UserChannelIdentity.class);
         verify(loginService).saveProfile(profileCaptor.capture());
         verify(loginService).saveIdentity(identityCaptor.capture());
+        verify(accountService).ensureDefaultCashAccount(profileCaptor.getValue());
 
         FinancialProfile profile = profileCaptor.getValue();
         UserChannelIdentity identity = identityCaptor.getValue();
@@ -76,6 +80,7 @@ class LoginOrRegisterUseCaseTest {
         assertThat(result.authorizationStatus()).isEqualTo(AuthorizationStatus.AUTHORIZED);
         verify(loginService, never()).saveIdentity(any());
         verify(loginService, never()).saveProfile(any());
+        verify(accountService).ensureDefaultCashAccount(profile);
     }
 
     @Test
@@ -90,6 +95,7 @@ class LoginOrRegisterUseCaseTest {
         verify(loginService, never()).findActiveProfiles(any());
         verify(loginService, never()).saveIdentity(any());
         verify(loginService, never()).saveProfile(any());
+        verifyNoInteractions(accountService);
     }
 
     @Test
@@ -108,6 +114,7 @@ class LoginOrRegisterUseCaseTest {
         assertThat(result.authorizationStatus()).isEqualTo(AuthorizationStatus.AUTHORIZED);
         assertThat(identity.getActiveProfile()).isSameAs(ownedProfile);
         verify(loginService).saveIdentity(identity);
+        verify(accountService).ensureDefaultCashAccount(ownedProfile);
     }
 
     private User user(Long id) {

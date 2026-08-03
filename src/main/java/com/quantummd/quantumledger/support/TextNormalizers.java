@@ -14,7 +14,9 @@ public final class TextNormalizers {
 
     public static String matchingKeyword(String value) {
         String trimmed = trimToNull(value);
-        return trimmed == null ? null : trimmed.toLowerCase(Locale.ROOT);
+        return trimmed == null
+                ? null
+                : removeDiacritics(trimmed).toLowerCase(Locale.ROOT);
     }
 
     public static String trimmedOriginal(String value) {
@@ -23,6 +25,10 @@ public final class TextNormalizers {
 
     public static String original(String value) {
         return value;
+    }
+
+    public static String normalizeUnicodeSpaces(String value) {
+        return value == null ? null : value.replaceAll("\\p{Z}", " ");
     }
 
     private static String trimToNull(String value) {
@@ -35,9 +41,13 @@ public final class TextNormalizers {
     }
 
     public static String cleanEnumKey(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
+        return removeDiacritics(value)
                 .trim()
                 .toUpperCase(Locale.ROOT);
+    }
+
+    private static String removeDiacritics(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
     }
 }

@@ -13,12 +13,18 @@ class TextNormalizersTest {
 
     @Test
     void matchingKeywordTrimsAndStoresLowercase() {
-        assertThat(TextNormalizers.matchingKeyword("  Comida  ")).isEqualTo("comida");
+        assertThat(TextNormalizers.matchingKeyword("  Nómina  ")).isEqualTo("nomina");
     }
 
     @Test
     void trimmedOriginalKeepsTextCase() {
         assertThat(TextNormalizers.trimmedOriginal("  Pago Uber  ")).isEqualTo("Pago Uber");
+    }
+
+    @Test
+    void unicodeSpacesBecomeRegularSpacesWithoutRemovingLineBreaks() {
+        assertThat(TextNormalizers.normalizeUnicodeSpaces("/cuenta\u00A0nueva\nNu"))
+                .isEqualTo("/cuenta nueva\nNu");
     }
 
     @Test

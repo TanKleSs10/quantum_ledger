@@ -129,7 +129,14 @@ public class ProfileCommand implements ChatCommand {
         }
 
         System.out.println("[ProfileCommand] initial profile configured successfully");
-        return "Listo, guardé tu configuración inicial. Usa /ayuda para ver qué puedes hacer.";
+        return """
+                Listo, guardé tu configuración inicial.
+
+                La cuenta Efectivo ya está disponible. Ahora agrega tus bancos o tarjetas con:
+                /cuenta nueva [alias], [tipo], [últimos 4 dígitos opcional]
+
+                Usa /ayuda para ver qué más puedes hacer.
+                """;
     }
 
     private String updateName(IncomingMessageDTO incoming, String raw) {

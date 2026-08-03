@@ -16,21 +16,29 @@ public class ChatCommandFactory {
             ProfileCommand profileCommand,
             ExpensesCommand expensesCommand,
             SummaryCommand summaryCommand,
-            CategorizationCommand categorizationCommand
+            CategorizationCommand categorizationCommand,
+            ImportCommand importCommand,
+            PendingCommand pendingCommand,
+            PendingListCommand pendingListCommand,
+            MovementCommand movementCommand
     ) {
-        this.commands = Map.of(
-                "/start", startCommand,
-                "/ayuda", helpCommand,
-                "/perfil", profileCommand,
-                "/cuenta", accountCommand,
-                "/gastos", expensesCommand,
-                "/resumen", summaryCommand,
-                "/categoria", categorizationCommand
+        this.commands = Map.ofEntries(
+                Map.entry("/start", startCommand),
+                Map.entry("/ayuda", helpCommand),
+                Map.entry("/perfil", profileCommand),
+                Map.entry("/cuenta", accountCommand),
+                Map.entry("/gastos", expensesCommand),
+                Map.entry("/resumen", summaryCommand),
+                Map.entry("/categoria", categorizationCommand),
+                Map.entry("/importar", importCommand),
+                Map.entry("/pendiente", pendingCommand),
+                Map.entry("/pendientes", pendingListCommand),
+                Map.entry("/movimiento", movementCommand)
         );
     }
 
     public ChatCommand resolve(String text) {
-        String commandKey = text.split(" ")[0]; // toma solo "/start", ignora argumentos después
+        String commandKey = text.trim().split("\\s+", 2)[0];
         System.out.println("[ChatCommandFactory] resolving commandKey='" + commandKey + "'");
 
         ChatCommand command = commands.getOrDefault(commandKey, this::unknownCommand);

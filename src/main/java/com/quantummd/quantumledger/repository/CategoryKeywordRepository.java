@@ -13,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface CategoryKeywordRepository extends JpaRepository<CategoryKeyword, Long> {
+    List<CategoryKeyword> findAllByFinancialProfileIsNull();
+
     @Deprecated
     @Query("""
             select ck

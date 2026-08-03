@@ -16,32 +16,38 @@ import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.AccountService;
 import com.quantummd.quantumledger.service.MovementService;
 import com.quantummd.quantumledger.service.PendingCategorizationService;
+import com.quantummd.quantumledger.utils.PublicCodeGenerator;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class CreateMovementUseCase {
+    private static final int PUBLIC_CODE_GENERATION_ATTEMPTS = 5;
+
     private final FinancialAccessGuard financialAccessGuard;
     private final AccountService accountService;
     private final MovementService movementService;
     private final PendingCategorizationService pendingCategorizationService;
     private final ResolveCategoryUseCase resolveCategoryUseCase;
+    private final TransactionTemplate transactionTemplate;
 
     public CreateMovementUseCase(
             FinancialAccessGuard financialAccessGuard,
             AccountService accountService,
             MovementService movementService,
             PendingCategorizationService pendingCategorizationService,
-            ResolveCategoryUseCase resolveCategoryUseCase
+            ResolveCategoryUseCase resolveCategoryUseCase,
+            PlatformTransactionManager transactionManager
     ) {
         this.financialAccessGuard = financialAccessGuard;
         this.accountService = accountService;
         this.movementService = movementService;
         this.pendingCategorizationService = pendingCategorizationService;
         this.resolveCategoryUseCase = resolveCategoryUseCase;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
     public MovementResult createExpense(CreateExpenseInput input) {
         System.out.println("[CreateMovementUseCase] create expense started: channel="
                 + input.channel()
@@ -63,10 +69,32 @@ public class CreateMovementUseCase {
                 input.amount(),
                 account.getAlias()
         );
+        String publicCode = generateAvailablePublicCode(profile);
 
-        Movement movement = movementService.create(new CreateMovementRequest(
+        return transactionTemplate.execute(status -> persistExpense(
+                input,
+                identity,
                 profile,
                 account,
+                categoryResolution,
+                publicCode
+        ));
+    }
+
+    private MovementResult persistExpense(
+            CreateExpenseInput input,
+            UserChannelIdentity identity,
+            FinancialProfile profile,
+            Account account,
+            CategoryResolution categoryResolution,
+            String publicCode
+    ) {
+        Movement movement = movementService.create(new CreateMovementRequest(
+                profile,
+                identity,
+                publicCode,
+                account,
+                null,
                 categoryResolution.resolved() ? categoryResolution.category() : null,
                 categoryResolution.resolved() ? CategorizationStatus.CONFIRMED : CategorizationStatus.PENDING,
                 MovementType.EXPENSE,
@@ -97,5 +125,16 @@ public class CreateMovementUseCase {
                 categoryResolution.confidence(),
                 categoryResolution.message()
         );
+    }
+
+    private String generateAvailablePublicCode(FinancialProfile profile) {
+        for (int attempt = 0; attempt < PUBLIC_CODE_GENERATION_ATTEMPTS; attempt++) {
+            String publicCode = PublicCodeGenerator.generate();
+            if (!movementService.existsByPublicCode(profile, publicCode)) {
+                return publicCode;
+            }
+        }
+
+        throw new IllegalStateException("No fue posible generar un código para el movimiento.");
     }
 }

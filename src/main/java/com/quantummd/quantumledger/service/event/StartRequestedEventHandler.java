@@ -59,6 +59,9 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
 
                 Ejemplo:
                 /perfil config Diego, 15, 12000, 3000
+
+                Ya incluí la cuenta Efectivo. Después agrega tus cuentas bancarias o tarjetas con:
+                /cuenta nueva [alias], [tipo], [últimos 4 dígitos opcional]
                 """;
         }
 
@@ -72,10 +75,16 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
 
                 Ejemplo:
                 /perfil config Diego, 15, 12000, 3000
+
+                Tu cuenta Efectivo ya está disponible. Cuando termines, agrega bancos o tarjetas con /cuenta nueva.
                 """;
         }
 
         System.out.println("[StartRequestedEventHandler] returning existing user response");
-        return "Bienvenido de vuelta.";
+        return """
+                Bienvenido de vuelta.
+
+                Revisa tus métodos de pago con /cuenta lista. La cuenta Efectivo viene incluida; agrega bancos o tarjetas con /cuenta nueva.
+                """;
     }
 }

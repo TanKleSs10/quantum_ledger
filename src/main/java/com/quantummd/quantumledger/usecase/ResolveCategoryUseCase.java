@@ -12,12 +12,12 @@ import com.quantummd.quantumledger.service.AiService;
 import com.quantummd.quantumledger.service.CategoryService;
 import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Component
@@ -34,7 +34,6 @@ public class ResolveCategoryUseCase {
         this.aiService = aiService;
     }
 
-    @Transactional
     public CategoryResolution resolve(
             FinancialProfile profile,
             String description,
@@ -47,31 +46,35 @@ public class ResolveCategoryUseCase {
                 + ", accountAlias='" + accountAlias + "'");
 
         List<String> keywordCandidates = keywordCandidates(description);
-        return categoryService.findMatchingKeyword(profile, CategoryType.EXPENSE, keywordCandidates)
-                .map(this::resolvedByKeyword)
-                .orElseGet(() -> resolveWithAi(
-                        profile,
-                        description,
-                        amount,
-                        accountAlias,
-                        primaryKeyword(keywordCandidates)
-                ));
+        Optional<CategoryResolution> deterministic = resolveByKeyword(profile, keywordCandidates);
+        if (deterministic.isPresent()) {
+            return deterministic.get();
+        }
+
+        System.out.println("[ResolveCategoryUseCase] no keyword match; delegating to AI: profileId="
+                + profile.getId()
+                + ", candidateCount=" + keywordCandidates.size());
+        return resolveWithAi(profile, description, amount, accountAlias);
     }
 
-    @Transactional
+    public Optional<CategoryResolution> resolveByKeyword(
+            FinancialProfile profile,
+            String description
+    ) {
+        return resolveByKeyword(profile, keywordCandidates(description));
+    }
+
     public CategoryResolution suggest(
             FinancialProfile profile,
             String description,
             BigDecimal amount,
             String accountAlias
     ) {
-        List<String> keywordCandidates = keywordCandidates(description);
         return resolveWithAi(
                 profile,
                 description,
                 amount,
-                accountAlias,
-                primaryKeyword(keywordCandidates)
+                accountAlias
         );
     }
 
@@ -82,18 +85,29 @@ public class ResolveCategoryUseCase {
         return CategoryResolution.resolved(keyword.getCategory(), keyword.getKeyword());
     }
 
+    private Optional<CategoryResolution> resolveByKeyword(
+            FinancialProfile profile,
+            List<String> keywordCandidates
+    ) {
+        return categoryService.findMatchingKeyword(profile, CategoryType.EXPENSE, keywordCandidates)
+                .map(this::resolvedByKeyword);
+    }
+
     private CategoryResolution resolveWithAi(
             FinancialProfile profile,
             String description,
             BigDecimal amount,
-            String accountAlias,
-            String fallbackKeyword
+            String accountAlias
     ) {
         List<Category> categories =
                 categoryService.findAvailableForProfile(profile, CategoryType.EXPENSE);
         if (categories.isEmpty()) {
-            return CategoryResolution.pending(fallbackKeyword, NO_CATEGORIES_MESSAGE);
+            return CategoryResolution.pending(null, NO_CATEGORIES_MESSAGE);
         }
+
+        System.out.println("[ResolveCategoryUseCase] requesting AI suggestion: profileId="
+                + profile.getId()
+                + ", availableCategoryCount=" + categories.size());
 
         AiResult<CategoryAiSuggestion> aiResult = aiService.generate(new AiRequest(
                 CATEGORY_RESOLUTION_PURPOSE,
@@ -102,16 +116,15 @@ public class ResolveCategoryUseCase {
         ), CategoryAiSuggestion.class);
         if (!aiResult.successful()) {
             System.out.println("[ResolveCategoryUseCase] category pending: " + aiResult.message());
-            return CategoryResolution.pending(fallbackKeyword, aiResult.message());
+            return CategoryResolution.pending(null, aiResult.message());
         }
 
-        return validateAiSuggestion(aiResult.value(), categories, fallbackKeyword);
+        return validateAiSuggestion(aiResult.value(), categories);
     }
 
     private CategoryResolution validateAiSuggestion(
             CategoryAiSuggestion suggestion,
-            List<Category> categories,
-            String fallbackKeyword
+            List<Category> categories
     ) {
         try {
             Category category = categories.stream()
@@ -125,12 +138,16 @@ public class ResolveCategoryUseCase {
             }
 
             BigDecimal confidence = BigDecimal.valueOf(suggestion.confidence()).movePointLeft(2);
+            System.out.println("[ResolveCategoryUseCase] AI suggestion validated: categoryId="
+                    + category.getId()
+                    + ", systemKey=" + category.getSystemKey()
+                    + ", confidence=" + suggestion.confidence());
             String message = "Te sugiero la categoría " + category.getName() + ".";
             return CategoryResolution.suggested(category, keyword, confidence, message);
         } catch (IllegalArgumentException exception) {
             System.out.println("[ResolveCategoryUseCase] invalid AI response: error='"
                     + exception.getMessage() + "'");
-            return CategoryResolution.pending(fallbackKeyword, INVALID_AI_RESPONSE_MESSAGE);
+            return CategoryResolution.pending(null, INVALID_AI_RESPONSE_MESSAGE);
         }
     }
 
@@ -167,14 +184,6 @@ public class ResolveCategoryUseCase {
         return value.replace('|', ' ').replace('\n', ' ').trim();
     }
 
-    private String primaryKeyword(List<String> candidates) {
-        if (candidates.isEmpty()) {
-            return null;
-        }
-
-        return candidates.size() == 1 ? candidates.get(0) : candidates.get(candidates.size() - 1);
-    }
-
     private List<String> keywordCandidates(String description) {
         String normalizedDescription = TextNormalizers.matchingKeyword(description);
         if (normalizedDescription == null) {
@@ -182,10 +191,22 @@ public class ResolveCategoryUseCase {
         }
 
         Set<String> candidates = new LinkedHashSet<>();
-        candidates.add(normalizedDescription);
-        for (String word : normalizedDescription.split("\\s+")) {
-            if (word.length() > 2) {
-                candidates.add(word);
+        String[] words = normalizedDescription.split("\\s+");
+        for (int start = 0; start < words.length; start++) {
+            StringBuilder candidate = new StringBuilder();
+            for (int end = start; end < words.length; end++) {
+                if (!candidate.isEmpty()) {
+                    candidate.append(' ');
+                }
+                candidate.append(words[end]);
+
+                if (candidate.length() > 80) {
+                    break;
+                }
+
+                if (start != end || words[start].length() > 2) {
+                    candidates.add(candidate.toString());
+                }
             }
         }
 

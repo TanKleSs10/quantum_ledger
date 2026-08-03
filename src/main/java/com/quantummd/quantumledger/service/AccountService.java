@@ -14,6 +14,7 @@ import java.util.Optional;
 
 @Service
 public class AccountService {
+    private static final String DEFAULT_CASH_ALIAS = "Efectivo";
     private final AccountRepository accountRepository;
 
     public AccountService(AccountRepository accountRepository) {
@@ -56,6 +57,17 @@ public class AccountService {
         return savedAccount;
     }
 
+    @Transactional
+    public Account ensureDefaultCashAccount(FinancialProfile profile) {
+        String normalizedAlias = requireAlias(DEFAULT_CASH_ALIAS);
+        return accountRepository.findByFinancialProfileAndAlias(profile, normalizedAlias)
+                .orElseGet(() -> {
+                    System.out.println("[AccountService] creating default cash account: profileId="
+                            + profile.getId());
+                    return createAccount(profile, DEFAULT_CASH_ALIAS, AccountType.EFECTIVO, null, null);
+                });
+    }
+
     @Transactional(readOnly = true)
     public List<Account> listActiveAccounts(FinancialProfile profile) {
         System.out.println("[AccountService] list active accounts started: profileId=" + profile.getId());
@@ -86,7 +98,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public Optional<Account> findByAlias(FinancialProfile profile, String alias) {
-        return accountRepository.findByFinancialProfileAndAlias(profile, requireAlias(alias));
+        return accountRepository.findByFinancialProfileAndAliasAndActiveTrue(profile, requireAlias(alias));
     }
 
     private String requireAlias(String alias) {

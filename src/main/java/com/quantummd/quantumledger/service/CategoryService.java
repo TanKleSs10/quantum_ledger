@@ -55,24 +55,22 @@ public class CategoryService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<Category> findAvailableByName(
+    public List<Category> findAvailableByName(
             FinancialProfile profile,
             CategoryType categoryType,
             String categoryName
     ) {
         String normalizedName = TextNormalizers.matchingKeyword(categoryName);
         if (normalizedName == null) {
-            return Optional.empty();
+            return List.of();
         }
 
         return categoryRepository.findAvailableByNormalizedName(
-                        profile,
-                        categoryType,
-                        normalizedName,
-                        PageRequest.of(0, 1)
-                )
-                .stream()
-                .findFirst();
+                profile,
+                categoryType,
+                normalizedName,
+                PageRequest.of(0, 100)
+        );
     }
 
     @Transactional(readOnly = true)

@@ -15,6 +15,9 @@ public class HelpCommand implements ChatCommand {
         return """
                 Claro, te ayudo a ubicarte.
 
+                Antes de registrar movimientos, revisa tus métodos de pago con /cuenta lista.
+                La cuenta Efectivo viene incluida. Agrega tus bancos o tarjetas con /cuenta nueva.
+
                 Por ahora puedes usar estos comandos:
                 /start - Crea tu usuario o te saluda si ya existes.
                 /ayuda - Muestra esta guía.
@@ -23,11 +26,18 @@ public class HelpCommand implements ChatCommand {
                 /gastos - Muestra tus últimos gastos.
                 /resumen - Totales del corte.
                 /categoria - Resuelve gastos pendientes de categoría.
+                /importar - Confirma una importación multilinea.
+                /pendientes - Muestra capturas incompletas.
+                /pendiente - Completa o cancela una captura.
+                /movimiento - Corrige o anula un movimiento.
 
                 Para ver los subcomandos disponibles, usa:
                 /perfil ayuda
                 /cuenta ayuda
                 /categoria ayuda
+                /categoria listar
+                /importar ayuda
+                /movimiento ayuda
 
                 Ejemplos:
                 /gastos 20

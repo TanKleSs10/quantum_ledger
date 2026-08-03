@@ -2,6 +2,7 @@ package com.quantummd.quantumledger.service.inbound;
 
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.service.MessageRouterService;
+import com.quantummd.quantumledger.support.TextNormalizers;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,12 +14,19 @@ public class ChatInboundService {
     }
 
     public String receive(IncomingMessageDTO in) {
-        System.out.println("[ChatInboundService] inbound message received: channel="
-                + in.channel()
-                + ", externalUserId=" + in.externalUserId()
-                + ", rawText='" + in.rawText() + "'"
-                + ", isCommand=" + in.isCommand());
+        IncomingMessageDTO normalized = new IncomingMessageDTO(
+                in.channel(),
+                in.externalUserId(),
+                TextNormalizers.normalizeUnicodeSpaces(in.rawText()),
+                in.isCommand()
+        );
 
-        return messageRouterService.route(in);
+        System.out.println("[ChatInboundService] inbound message received: channel="
+                + normalized.channel()
+                + ", externalUserId=" + normalized.externalUserId()
+                + ", rawText='" + normalized.rawText() + "'"
+                + ", isCommand=" + normalized.isCommand());
+
+        return messageRouterService.route(normalized);
     }
 }

@@ -32,7 +32,9 @@ class StartRequestedEventHandlerTest {
 
         assertThat(response)
                 .contains("Tu cuenta fue creada")
-                .contains("/perfil config");
+                .contains("/perfil config")
+                .contains("cuenta Efectivo")
+                .contains("/cuenta nueva");
         verify(profileUseCase, never()).hasPendingInitialSetup(Channel.TELEGRAM, "123");
     }
 
@@ -68,7 +70,8 @@ class StartRequestedEventHandlerTest {
 
         assertThat(response)
                 .contains("Continuemos con tu configuración inicial")
-                .contains("/perfil config");
+                .contains("/perfil config")
+                .contains("Efectivo");
     }
 
     @Test
@@ -77,7 +80,10 @@ class StartRequestedEventHandlerTest {
                 .thenReturn(result(false, AuthorizationStatus.AUTHORIZED));
         when(profileUseCase.hasPendingInitialSetup(Channel.TELEGRAM, "123")).thenReturn(false);
 
-        assertThat(handler.handle(event)).isEqualTo("Bienvenido de vuelta.");
+        assertThat(handler.handle(event))
+                .contains("Bienvenido de vuelta")
+                .contains("/cuenta lista")
+                .contains("Efectivo");
     }
 
     private LoginResult result(boolean newUser, AuthorizationStatus authorizationStatus) {

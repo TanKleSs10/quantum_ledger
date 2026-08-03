@@ -36,9 +36,33 @@ public final class MovementDTOs {
     ) {
     }
 
+    public record ValidatedTransferInput(
+            LocalDate date,
+            BigDecimal amount,
+            String sourceAccount,
+            String destinationAccount,
+            String description
+    ) {
+    }
+
+    public record CreateTransferInput(
+            Channel channel,
+            String externalId,
+            LocalDate movementDate,
+            BigDecimal amount,
+            String sourceAccountAlias,
+            String destinationAccountAlias,
+            String description,
+            String rawInput
+    ) {
+    }
+
     public record CreateMovementRequest(
             FinancialProfile financialProfile,
-            Account account,
+            UserChannelIdentity createdFromIdentity,
+            String publicCode,
+            Account sourceAccount,
+            Account destinationAccount,
             Category category,
             CategorizationStatus categorizationStatus,
             MovementType movementType,

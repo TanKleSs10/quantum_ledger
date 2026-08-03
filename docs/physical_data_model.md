@@ -466,25 +466,32 @@ El estado activo o anulado reemplaza cascadas destructivas para datos financiero
 
 ## 6. Migraciones propuestas
 
-Los nombres son una guia y pueden ajustarse despues de inspeccionar el DDL real.
+### Migraciones implementadas
 
 |Version|Objetivo|
 |---|---|
-|V1|Baseline reproducible del esquema actual|
-|V2|Timestamps, nombres normalizados y estados de autorizacion|
-|V3|Ownership obligatorio de perfiles y cuentas|
-|V4|Categorias con tipo, jerarquia, perfil y estado|
-|V5|Keywords con alcance y origen|
-|V6|Movement con referencia, estado, version, origen y destino|
-|V7|Pending categorization desacoplado de identidad propietaria|
-|V8|Lotes y lineas para importacion textual confirmable|
-|V9|Drafts, revisiones y cola de notificaciones|
-|V10|Plantilla y presupuestos por periodo|
-|V11|Eliminar columnas legacy despues de verificar backfill|
+|V1|Baseline reproducible del esquema core, categorizacion e importaciones|
+|V2|Drafts, revisiones auditadas y cola de notificaciones|
+|V3|Cuenta Efectivo predeterminada para perfiles existentes|
+
+Las versiones conceptuales V1 a V8 descritas originalmente se consolidaron en la
+migracion real V1 porque esas estructuras ya existian antes de adoptar Flyway. Una
+base no vacia sin historial se registra como version 0 y despues ejecuta V1 y V2.
+`FLYWAY_BASELINE_ON_MIGRATE` permanece habilitado durante la adopcion y debe
+deshabilitarse cuando todos los ambientes tengan `flyway_schema_history`.
+
+Las siguientes versiones se reservan para cambios nuevos y no deben modificar una
+migracion que ya haya sido aplicada.
+
+|Version|Objetivo|
+|---|---|
+|V4|Plantilla y presupuestos por periodo|
+|V5|Dimensiones financieras de movimientos|
+|V6|Eliminar columnas legacy despues de verificar backfill|
 
 ### Estrategia para instalaciones existentes
 
-1. Baseline sin modificar tablas existentes.
+1. Baseline version 0 y migraciones idempotentes sobre tablas existentes.
 2. Migraciones aditivas con columnas inicialmente nulas cuando sea necesario.
 3. Backfill en lotes y reporte de filas incompatibles.
 4. Validacion de conteos y relaciones.

@@ -58,12 +58,15 @@ public class AccountCommand implements ChatCommand {
         return """
                 Claro, te ayudo con tus cuentas. Puedes usar estos comandos:
 
+                La cuenta Efectivo se crea automáticamente con tu perfil.
+                Agrega aquí tus cuentas bancarias, tarjetas y cuentas de ahorro antes de registrar movimientos.
+
                 /cuenta nueva [alias], [tipo], [últimos 4 dígitos opcional]
                 Crea una cuenta nueva para que puedas registrar tus movimientos ahí.
                 Tipos disponibles: efectivo, debito, ahorro, nomina, crédito.
                 Ejemplos:
-                /cuenta nueva efectivo, efectivo
                 /cuenta nueva bbva, debito, 1234
+                /cuenta nueva nu, crédito, 5678
 
                 /cuenta lista
                 Te muestra tus cuentas activas.

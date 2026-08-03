@@ -26,4 +26,26 @@ class ChatInboundServiceTest {
         assertThat(response).isEqualTo("Bienvenido de vuelta.");
         verify(messageRouterService).route(in);
     }
+
+    @Test
+    void receiveNormalizesUnicodeSpacesBeforeRouting() {
+        IncomingMessageDTO in = new IncomingMessageDTO(
+                Channel.TELEGRAM,
+                "123",
+                "/cuenta\u00A0nueva Nu, debito, 1234",
+                true
+        );
+        IncomingMessageDTO normalized = new IncomingMessageDTO(
+                Channel.TELEGRAM,
+                "123",
+                "/cuenta nueva Nu, debito, 1234",
+                true
+        );
+        when(messageRouterService.route(normalized)).thenReturn("Cuenta creada: Nu");
+
+        String response = chatInboundService.receive(in);
+
+        assertThat(response).isEqualTo("Cuenta creada: Nu");
+        verify(messageRouterService).route(normalized);
+    }
 }

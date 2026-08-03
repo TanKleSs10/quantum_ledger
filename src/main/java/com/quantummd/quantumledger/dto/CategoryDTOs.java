@@ -3,6 +3,7 @@ package com.quantummd.quantumledger.dto;
 import com.quantummd.quantumledger.entity.Category;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public final class CategoryDTOs {
     private CategoryDTOs() {
@@ -20,6 +21,11 @@ public final class CategoryDTOs {
             String categoryName,
             boolean resolved,
             String detail
+    ) {}
+
+    public record CategoryList(
+            String parentName,
+            List<String> categoryNames
     ) {}
 
     public record CategoryResolution(

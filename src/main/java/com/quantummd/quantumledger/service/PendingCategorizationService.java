@@ -3,6 +3,7 @@ package com.quantummd.quantumledger.service;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreatePendingCategorizationRequest;
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.FinancialProfile;
+import com.quantummd.quantumledger.entity.Movement;
 import com.quantummd.quantumledger.entity.PendingCategorization;
 import com.quantummd.quantumledger.entity.PendingCategorizationStatus;
 import com.quantummd.quantumledger.entity.User;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.List;
 
 @Service
 public class PendingCategorizationService {
@@ -57,6 +59,45 @@ public class PendingCategorizationService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No encontré una categorización pendiente con el código " + normalizedCode + "."
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PendingCategorization> listOpen(FinancialProfile profile) {
+        return pendingCategorizationRepository
+                .findByMovement_FinancialProfileAndStatusOrderByCreatedAtAsc(
+                        profile,
+                        PendingCategorizationStatus.OPEN
+                );
+    }
+
+    @Transactional
+    public void cancelOpen(Movement movement) {
+        List<PendingCategorization> pending = pendingCategorizationRepository
+                .findByMovementAndStatus(movement, PendingCategorizationStatus.OPEN);
+        pending.forEach(item -> item.setStatus(PendingCategorizationStatus.CANCELLED));
+        pendingCategorizationRepository.saveAll(pending);
+    }
+
+    @Transactional
+    public PendingCategorization reopenForDescription(
+            UserChannelIdentity identity,
+            Movement movement,
+            String description
+    ) {
+        PendingCategorization pending = pendingCategorizationRepository
+                .findFirstByMovementOrderByCreatedAtDesc(movement)
+                .orElseGet(PendingCategorization::new);
+        pending.setIdentity(identity);
+        pending.setMovement(movement);
+        pending.setSuggestedCategory(null);
+        pending.setOriginalDescription(description);
+        pending.setSuggestedKeyword(null);
+        pending.setConfidence(BigDecimal.ZERO);
+        pending.setStatus(PendingCategorizationStatus.OPEN);
+        pending.setResolvedByUser(null);
+        pending.setResolvedFromIdentity(null);
+        pending.setResolvedAt(null);
+        return pendingCategorizationRepository.save(pending);
     }
 
     @Transactional

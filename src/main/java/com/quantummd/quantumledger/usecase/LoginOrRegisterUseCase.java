@@ -8,6 +8,7 @@ import com.quantummd.quantumledger.entity.PendingAction;
 import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.LoginService;
+import com.quantummd.quantumledger.service.AccountService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +22,11 @@ public class LoginOrRegisterUseCase {
     private static final int DEFAULT_PERIOD_START_DAY = 15;
 
     private final LoginService loginService;
+    private final AccountService accountService;
 
-    public LoginOrRegisterUseCase(LoginService loginService) {
+    public LoginOrRegisterUseCase(LoginService loginService, AccountService accountService) {
         this.loginService = loginService;
+        this.accountService = accountService;
     }
 
     @Transactional
@@ -57,6 +60,7 @@ public class LoginOrRegisterUseCase {
         System.out.println("[LoginOrRegisterUseCase] registering new user for channel identity");
         User user = loginService.saveUser(new User());
         FinancialProfile defaultProfile = createDefaultProfile(user);
+        accountService.ensureDefaultCashAccount(defaultProfile);
 
         UserChannelIdentity identity = new UserChannelIdentity();
         identity.setUser(user);
@@ -76,6 +80,7 @@ public class LoginOrRegisterUseCase {
         if (activeProfile != null
                 && activeProfile.getId() != null
                 && loginService.findOwnedActiveProfile(activeProfile.getId(), identity.getUser()).isPresent()) {
+            accountService.ensureDefaultCashAccount(activeProfile);
             return;
         }
 
@@ -85,6 +90,7 @@ public class LoginOrRegisterUseCase {
                 : activeProfiles.getFirst();
 
         identity.setActiveProfile(profile);
+        accountService.ensureDefaultCashAccount(profile);
         loginService.saveIdentity(identity);
         System.out.println("[LoginOrRegisterUseCase] active financial profile assigned: profileId="
                 + profile.getId());
