@@ -3,6 +3,7 @@ package com.quantummd.quantumledger.controller;
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramUpdateDTO;
 import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.service.InboundEventService;
 import com.quantummd.quantumledger.service.inbound.ChatInboundService;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.slf4j.Logger;
@@ -27,15 +28,18 @@ public class Webhook {
 
     private final ChatInboundService chatInboundService;
     private final MessageSenderService messageSenderService;
+    private final InboundEventService inboundEventService;
     private final String webhookSecret;
 
     public Webhook(
             ChatInboundService chatInboundService,
             MessageSenderService messageSenderService,
+            InboundEventService inboundEventService,
             @Value("${telegram.webhook-secret:}") String webhookSecret
     ) {
         this.chatInboundService = chatInboundService;
         this.messageSenderService = messageSenderService;
+        this.inboundEventService = inboundEventService;
         this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
     }
 
@@ -49,27 +53,66 @@ public class Webhook {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("unauthorized");
         }
 
-        IncomingMessageDTO in = null;
+        String externalEventId;
+        try {
+            externalEventId = externalEventId(update);
+        } catch (IllegalArgumentException exception) {
+            log.warn("Rejected Telegram webhook request without an event identifier");
+            return ResponseEntity.badRequest().body("invalid update");
+        }
+
+        if (!inboundEventService.claim(Channel.TELEGRAM, externalEventId)) {
+            log.info("Ignoring duplicate Telegram update");
+            return ResponseEntity.ok("ok");
+        }
+
+        if (!isSupportedMessage(update)) {
+            inboundEventService.markCompleted(Channel.TELEGRAM, externalEventId);
+            log.info("Ignoring unsupported Telegram update type");
+            return ResponseEntity.ok("ok");
+        }
 
         try {
             log.info("Telegram update received");
-            in = toIncomingMessage(update);
+            IncomingMessageDTO in = toIncomingMessage(update);
             log.debug("Telegram message mapped: channel={}, command={}", in.channel(), in.isCommand());
             String res = chatInboundService.receive(in);
-            messageSenderService.send(in.channel(), in.externalUserId(), res);
+            inboundEventService.markCompleted(Channel.TELEGRAM, externalEventId);
+
+            try {
+                messageSenderService.send(in.channel(), in.externalUserId(), res);
+            } catch (RuntimeException exception) {
+                log.error("Financial operation completed but Telegram response failed: errorType={}",
+                        exception.getClass().getSimpleName());
+            }
+
             log.info("Telegram update processed successfully");
             return ResponseEntity.ok("ok");
         } catch (Exception exception) {
-            if (in != null) {
-                messageSenderService.send(
-                        in.channel(),
-                        in.externalUserId(),
-                        "Ocurrió un error al procesar tu mensaje. Intenta de nuevo."
-                );
-            }
+            inboundEventService.markFailed(Channel.TELEGRAM, externalEventId);
             log.error("Failed to process Telegram update: errorType={}", exception.getClass().getSimpleName());
             return ResponseEntity.internalServerError().body("fail");
         }
+    }
+
+    private String externalEventId(TelegramUpdateDTO update) {
+        if (update != null && update.updateId() != null) {
+            return "update:" + update.updateId();
+        }
+        if (update != null && update.message() != null
+                && update.message().messageId() != null
+                && update.message().chat() != null
+                && update.message().chat().id() != null) {
+            return "message:" + update.message().chat().id() + ":" + update.message().messageId();
+        }
+        throw new IllegalArgumentException("Telegram update without identifier");
+    }
+
+    private boolean isSupportedMessage(TelegramUpdateDTO update) {
+        return update.message() != null
+                && update.message().chat() != null
+                && update.message().chat().id() != null
+                && update.message().text() != null;
     }
 
     private boolean hasValidSecret(String requestSecret) {

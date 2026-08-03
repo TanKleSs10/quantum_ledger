@@ -5,6 +5,8 @@ import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramChatDTO;
 import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramEntityDTO;
 import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramMessageDTO;
 import com.quantummd.quantumledger.dto.TelegramDTOs.TelegramUpdateDTO;
+import com.quantummd.quantumledger.entity.Channel;
+import com.quantummd.quantumledger.service.InboundEventService;
 import com.quantummd.quantumledger.service.inbound.ChatInboundService;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,13 @@ import static org.mockito.Mockito.when;
 class WebhookTest {
     private final ChatInboundService chatInboundService = mock(ChatInboundService.class);
     private final MessageSenderService messageSenderService = mock(MessageSenderService.class);
-    private final Webhook webhook = new Webhook(chatInboundService, messageSenderService, "expected-secret");
+    private final InboundEventService inboundEventService = mock(InboundEventService.class);
+    private final Webhook webhook = new Webhook(
+            chatInboundService,
+            messageSenderService,
+            inboundEventService,
+            "expected-secret"
+    );
 
     @Test
     void rejectsRequestWithoutValidSecretBeforeProcessingUpdate() {
@@ -31,10 +39,12 @@ class WebhookTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         verify(chatInboundService, never()).receive(any());
         verify(messageSenderService, never()).send(any(), any(), any());
+        verify(inboundEventService, never()).claim(any(), any());
     }
 
     @Test
     void processesRequestWithValidSecret() {
+        when(inboundEventService.claim(Channel.TELEGRAM, "update:123")).thenReturn(true);
         when(chatInboundService.receive(any(IncomingMessageDTO.class))).thenReturn("respuesta");
 
         var response = webhook.receive("expected-secret", commandUpdate());
@@ -43,6 +53,30 @@ class WebhookTest {
         assertThat(response.getBody()).isEqualTo("ok");
         verify(chatInboundService).receive(any(IncomingMessageDTO.class));
         verify(messageSenderService).send(any(), any(), any());
+        verify(inboundEventService).markCompleted(Channel.TELEGRAM, "update:123");
+    }
+
+    @Test
+    void ignoresAlreadyClaimedUpdate() {
+        when(inboundEventService.claim(Channel.TELEGRAM, "update:123")).thenReturn(false);
+
+        var response = webhook.receive("expected-secret", commandUpdate());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(chatInboundService, never()).receive(any());
+        verify(messageSenderService, never()).send(any(), any(), any());
+    }
+
+    @Test
+    void ignoresUnsupportedUpdateAfterClaimingIt() {
+        TelegramUpdateDTO update = new TelegramUpdateDTO(321L, null);
+        when(inboundEventService.claim(Channel.TELEGRAM, "update:321")).thenReturn(true);
+
+        var response = webhook.receive("expected-secret", update);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(inboundEventService).markCompleted(Channel.TELEGRAM, "update:321");
+        verify(chatInboundService, never()).receive(any());
     }
 
     private TelegramUpdateDTO commandUpdate() {
