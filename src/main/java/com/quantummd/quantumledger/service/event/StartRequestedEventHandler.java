@@ -33,9 +33,9 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         if (result.authorizationStatus() == AuthorizationStatus.PENDING) {
             System.out.println("[StartRequestedEventHandler] pending channel authorization response");
             return """
-                    Este chat todavía no está autorizado para consultar información financiera.
+                    Quantum Ledger se encuentra actualmente en una prueba piloto.
 
-                    Cuando vincules el canal desde tu cuenta podrás volver a usar /start.
+                    Este chat todavía no está autorizado. Cuando recibas acceso, vuelve a usar /start.
                     """;
         }
 

@@ -35,7 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
 		"telegram.bot-token=test-token",
 		"telegram.webhook-secret=test-secret",
-		"spring.ai.openai.api-key=test-api-key"
+		"spring.ai.openai.api-key=test-api-key",
+		"quantum.access.registration-mode=OPEN"
 })
 class QuantumLedgerApplicationTests {
 	private static final String CHAT_ID = "8724941470";

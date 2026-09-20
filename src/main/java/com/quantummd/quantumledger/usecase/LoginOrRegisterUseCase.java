@@ -9,6 +9,7 @@ import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.LoginService;
 import com.quantummd.quantumledger.service.AccountService;
+import com.quantummd.quantumledger.service.access.RegistrationAccessPolicy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,10 +24,16 @@ public class LoginOrRegisterUseCase {
 
     private final LoginService loginService;
     private final AccountService accountService;
+    private final RegistrationAccessPolicy registrationAccessPolicy;
 
-    public LoginOrRegisterUseCase(LoginService loginService, AccountService accountService) {
+    public LoginOrRegisterUseCase(
+            LoginService loginService,
+            AccountService accountService,
+            RegistrationAccessPolicy registrationAccessPolicy
+    ) {
         this.loginService = loginService;
         this.accountService = accountService;
+        this.registrationAccessPolicy = registrationAccessPolicy;
     }
 
     @Transactional
@@ -34,7 +41,7 @@ public class LoginOrRegisterUseCase {
         System.out.println("[LoginOrRegisterUseCase] loginOrRegister started: channel="
                 + channel);
         return loginService.findIdentity(channel, externalId)
-                .map(identity -> loginExisting(identity))
+                .map(this::loginExisting)
                 .orElseGet(() -> registerNew(channel, externalId));
     }
 
@@ -44,13 +51,23 @@ public class LoginOrRegisterUseCase {
             authorizationStatus = AuthorizationStatus.PENDING;
         }
 
+        if (authorizationStatus == AuthorizationStatus.PENDING
+                && registrationAccessPolicy.canAuthorize(identity.getChannel(), identity.getExternalId())) {
+            authorize(identity);
+            ensureActiveProfile(identity);
+            loginService.saveIdentity(identity);
+            return new LoginResult(identity.getUser(), false, AuthorizationStatus.AUTHORIZED);
+        }
+
         if (authorizationStatus != AuthorizationStatus.AUTHORIZED) {
             System.out.println("[LoginOrRegisterUseCase] channel identity not authorized: status="
                     + authorizationStatus);
             return new LoginResult(identity.getUser(), false, authorizationStatus);
         }
 
-        ensureActiveProfile(identity);
+        if (ensureActiveProfile(identity)) {
+            loginService.saveIdentity(identity);
+        }
         System.out.println("[LoginOrRegisterUseCase] existing user found: userId=" + identity.getUser().getId());
         return new LoginResult(identity.getUser(), false, AuthorizationStatus.AUTHORIZED);
     }
@@ -58,29 +75,40 @@ public class LoginOrRegisterUseCase {
     private LoginResult registerNew(Channel channel, String externalId) {
         System.out.println("[LoginOrRegisterUseCase] registering new user for channel identity");
         User user = loginService.saveUser(new User());
-        FinancialProfile defaultProfile = createDefaultProfile(user);
-        accountService.ensureDefaultCashAccount(defaultProfile);
 
         UserChannelIdentity identity = new UserChannelIdentity();
         identity.setUser(user);
-        identity.setActiveProfile(defaultProfile);
         identity.setChannel(channel);
         identity.setExternalId(externalId);
-        identity.setAuthorizationStatus(AuthorizationStatus.AUTHORIZED);
-        identity.setAuthorizedAt(LocalDateTime.now());
-        identity.setPendingAction(PendingAction.INITIAL_PROFILE_SETUP);
+
+        if (!registrationAccessPolicy.canAuthorize(channel, externalId)) {
+            identity.setAuthorizationStatus(AuthorizationStatus.PENDING);
+            loginService.saveIdentity(identity);
+            return new LoginResult(user, true, AuthorizationStatus.PENDING);
+        }
+
+        FinancialProfile defaultProfile = createDefaultProfile(user);
+        accountService.ensureDefaultCashAccount(defaultProfile);
+        identity.setActiveProfile(defaultProfile);
+        authorize(identity);
         loginService.saveIdentity(identity);
 
         return new LoginResult(user, true, AuthorizationStatus.AUTHORIZED);
     }
 
-    private void ensureActiveProfile(UserChannelIdentity identity) {
+    private void authorize(UserChannelIdentity identity) {
+        identity.setAuthorizationStatus(AuthorizationStatus.AUTHORIZED);
+        identity.setAuthorizedAt(LocalDateTime.now());
+        identity.setPendingAction(PendingAction.INITIAL_PROFILE_SETUP);
+    }
+
+    private boolean ensureActiveProfile(UserChannelIdentity identity) {
         FinancialProfile activeProfile = identity.getActiveProfile();
         if (activeProfile != null
                 && activeProfile.getId() != null
                 && loginService.findOwnedActiveProfile(activeProfile.getId(), identity.getUser()).isPresent()) {
             accountService.ensureDefaultCashAccount(activeProfile);
-            return;
+            return false;
         }
 
         List<FinancialProfile> activeProfiles = loginService.findActiveProfiles(identity.getUser());
@@ -90,9 +118,9 @@ public class LoginOrRegisterUseCase {
 
         identity.setActiveProfile(profile);
         accountService.ensureDefaultCashAccount(profile);
-        loginService.saveIdentity(identity);
         System.out.println("[LoginOrRegisterUseCase] active financial profile assigned: profileId="
                 + profile.getId());
+        return true;
     }
 
     private FinancialProfile createDefaultProfile(User user) {

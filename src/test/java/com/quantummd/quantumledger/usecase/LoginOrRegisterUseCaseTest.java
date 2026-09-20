@@ -9,6 +9,7 @@ import com.quantummd.quantumledger.entity.User;
 import com.quantummd.quantumledger.entity.UserChannelIdentity;
 import com.quantummd.quantumledger.service.LoginService;
 import com.quantummd.quantumledger.service.AccountService;
+import com.quantummd.quantumledger.service.access.RegistrationAccessPolicy;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -26,11 +27,17 @@ import static org.mockito.Mockito.when;
 class LoginOrRegisterUseCaseTest {
     private final LoginService loginService = mock(LoginService.class);
     private final AccountService accountService = mock(AccountService.class);
-    private final LoginOrRegisterUseCase useCase = new LoginOrRegisterUseCase(loginService, accountService);
+    private final RegistrationAccessPolicy registrationAccessPolicy = mock(RegistrationAccessPolicy.class);
+    private final LoginOrRegisterUseCase useCase = new LoginOrRegisterUseCase(
+            loginService,
+            accountService,
+            registrationAccessPolicy
+    );
 
     @Test
     void registersAuthorizedIdentityWithValidDefaultProfileForMvp() {
         when(loginService.findIdentity(Channel.TELEGRAM, "123")).thenReturn(Optional.empty());
+        when(registrationAccessPolicy.canAuthorize(Channel.TELEGRAM, "123")).thenReturn(true);
         when(loginService.saveUser(any(User.class))).thenAnswer(invocation -> {
             User user = invocation.getArgument(0);
             user.setId(1L);
@@ -64,6 +71,55 @@ class LoginOrRegisterUseCaseTest {
         assertThat(identity.getAuthorizationStatus()).isEqualTo(AuthorizationStatus.AUTHORIZED);
         assertThat(identity.getAuthorizedAt()).isNotNull();
         assertThat(identity.getPendingAction()).isEqualTo(PendingAction.INITIAL_PROFILE_SETUP);
+    }
+
+    @Test
+    void registersPendingIdentityWithoutCreatingFinancialDataWhenAccessIsDenied() {
+        when(loginService.findIdentity(Channel.TELEGRAM, "123")).thenReturn(Optional.empty());
+        when(loginService.saveUser(any(User.class))).thenAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            user.setId(1L);
+            return user;
+        });
+        when(loginService.saveIdentity(any(UserChannelIdentity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        LoginResult result = useCase.loginOrRegister(Channel.TELEGRAM, "123");
+
+        ArgumentCaptor<UserChannelIdentity> identityCaptor = ArgumentCaptor.forClass(UserChannelIdentity.class);
+        verify(loginService).saveIdentity(identityCaptor.capture());
+        UserChannelIdentity identity = identityCaptor.getValue();
+
+        assertThat(result.authorizationStatus()).isEqualTo(AuthorizationStatus.PENDING);
+        assertThat(identity.getAuthorizationStatus()).isEqualTo(AuthorizationStatus.PENDING);
+        assertThat(identity.getAuthorizedAt()).isNull();
+        assertThat(identity.getActiveProfile()).isNull();
+        verify(loginService, never()).saveProfile(any());
+        verifyNoInteractions(accountService);
+    }
+
+    @Test
+    void promotesPendingIdentityWhenItIsAddedToAccessPolicy() {
+        User user = user(1L);
+        UserChannelIdentity identity = identity(user, null, AuthorizationStatus.PENDING);
+        when(loginService.findIdentity(Channel.TELEGRAM, "123")).thenReturn(Optional.of(identity));
+        when(registrationAccessPolicy.canAuthorize(Channel.TELEGRAM, "123")).thenReturn(true);
+        when(loginService.findActiveProfiles(user)).thenReturn(List.of());
+        when(loginService.saveProfile(any(FinancialProfile.class))).thenAnswer(invocation -> {
+            FinancialProfile profile = invocation.getArgument(0);
+            profile.setId(2L);
+            return profile;
+        });
+        when(loginService.saveIdentity(identity)).thenReturn(identity);
+
+        LoginResult result = useCase.loginOrRegister(Channel.TELEGRAM, "123");
+
+        assertThat(result.authorizationStatus()).isEqualTo(AuthorizationStatus.AUTHORIZED);
+        assertThat(result.isNewUser()).isFalse();
+        assertThat(identity.getAuthorizationStatus()).isEqualTo(AuthorizationStatus.AUTHORIZED);
+        assertThat(identity.getAuthorizedAt()).isNotNull();
+        assertThat(identity.getActiveProfile()).isNotNull();
+        verify(accountService).ensureDefaultCashAccount(identity.getActiveProfile());
     }
 
     @Test

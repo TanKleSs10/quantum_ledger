@@ -30,6 +30,11 @@ telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN}
   webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
 
+quantum:
+  access:
+    registration-mode: ${REGISTRATION_MODE:ALLOWLIST}
+    telegram-allowed-ids: ${TELEGRAM_ALLOWED_IDS:}
+
 management:
   server:
     address: ${MANAGEMENT_SERVER_ADDRESS:127.0.0.1}
