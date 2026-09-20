@@ -1,0 +1,372 @@
+Project quantum_ledger {
+  database_type: 'PostgreSQL'
+  Note: 'Modelo fisico actual de Quantum Ledger. Fuente: entidades JPA y migraciones Flyway V1-V5.'
+}
+
+Table users {
+  id bigint [pk, increment]
+  created_at timestamp [not null]
+
+  Note: 'Raiz de propiedad. La identidad de canal y los datos financieros viven en tablas separadas.'
+}
+
+Table financial_profiles {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  name varchar(100) [not null]
+  normalized_name varchar(100) [not null]
+  monthly_budget numeric(10,2) [note: 'Deprecated: configuracion temporal del MVP.']
+  savings_floor numeric(10,2) [note: 'Deprecated: configuracion temporal del MVP.']
+  period_start_day integer [not null]
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (user_id, is_active) [name: 'idx_financial_profiles_user_active']
+  }
+
+  Note: 'Espacio financiero independiente propiedad de un usuario.'
+}
+
+Table user_channel_identities {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  active_profile_id bigint
+  channel varchar(20) [not null, note: 'TELEGRAM, WHATSAPP o WEB.']
+  external_id varchar(100) [not null, note: 'Identificador asignado por el proveedor del canal.']
+  authorization_status varchar(20) [not null, default: 'PENDING', note: 'PENDING, AUTHORIZED o REVOKED.']
+  pending_action varchar(50) [note: 'Deprecated: actualmente solo INITIAL_PROFILE_SETUP.']
+  created_at timestamp [not null]
+  authorized_at timestamp
+
+  indexes {
+    (channel, external_id) [unique, name: 'uk_identity_channel_external']
+    user_id [name: 'idx_user_channel_identities_user']
+  }
+
+  Note: 'Vincula un canal externo con un usuario y selecciona el perfil activo. La pertenencia del perfil activo al usuario se valida en aplicacion.'
+}
+
+Table accounts {
+  id bigint [pk, increment]
+  financial_profile_id bigint [not null]
+  alias varchar(50) [not null]
+  account_type varchar(20) [not null, note: 'EFECTIVO, DEBITO, AHORRO, NOMINA o CREDITO.']
+  last_four_digits varchar(4)
+  credit_limit numeric(10,2) [note: 'Deprecated: reservado para una fase posterior de credito.']
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (financial_profile_id, alias) [unique, name: 'uk_account_profile_alias']
+    (financial_profile_id, is_active) [name: 'idx_accounts_profile_active']
+  }
+
+  Note: 'Cuenta financiera del perfil. El saldo se calcula desde movimientos y no se persiste aqui.'
+}
+
+Table categories {
+  id bigint [pk, increment]
+  name varchar(50) [not null]
+  normalized_name varchar(50) [not null]
+  system_key varchar(60) [unique]
+  description varchar(255) [not null]
+  category_type varchar(10) [not null, note: 'INCOME o EXPENSE.']
+  financial_profile_id bigint [note: 'Null indica categoria global del sistema.']
+  parent_id bigint [note: 'Autorreferencia para subcategorias.']
+  is_system_defined boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  is_default boolean [not null, default: false, note: 'Deprecated.']
+  user_id bigint [note: 'Deprecated: las categorias personalizadas pertenecen al perfil.']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (financial_profile_id, category_type, is_active) [name: 'idx_categories_profile_type_active']
+  }
+
+  Note: 'Categoria global o personalizada. Padre e hija deben tener tipo y alcance compatibles; esa regla se valida en aplicacion.'
+}
+
+Table category_keywords {
+  id bigint [pk, increment]
+  category_id bigint [not null]
+  financial_profile_id bigint [note: 'Null indica keyword global del catalogo.']
+  normalized_keyword varchar(80) [not null]
+  source varchar(20) [not null, default: 'SYSTEM', note: 'SYSTEM o USER_CONFIRMED.']
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null]
+  confirmed_at timestamp
+
+  indexes {
+    (financial_profile_id, normalized_keyword, is_active) [name: 'idx_category_keywords_profile_keyword_active']
+  }
+
+  Note: 'Regla determinista de clasificacion. Las keywords confirmadas por usuario se aislan por perfil.'
+}
+
+Table movements {
+  id bigint [pk, increment]
+  financial_profile_id bigint [not null]
+  source_account_id bigint
+  destination_account_id bigint
+  category_id bigint
+  created_from_identity_id bigint
+  public_code varchar(5) [not null]
+  status varchar(10) [not null, default: 'ACTIVE', note: 'ACTIVE o VOIDED.']
+  categorization_status varchar(20) [not null, default: 'PENDING', note: 'CONFIRMED, PENDING o NOT_APPLICABLE.']
+  movement_type varchar(10) [not null, note: 'INCOME, EXPENSE o TRANSFER.']
+  amount numeric(19,2) [not null, note: 'Check de base de datos: amount > 0.']
+  description varchar(255) [not null]
+  raw_input varchar(500) [not null, note: 'Entrada original; contiene informacion financiera sensible.']
+  movement_date date [not null]
+  movement_purpose varchar(20) [note: 'Deprecated.']
+  is_fixed boolean [not null, default: false, note: 'Deprecated.']
+  channel varchar(20) [note: 'Deprecated: el origen actual es created_from_identity_id.']
+  version bigint [not null, default: 0, note: 'Control optimista de concurrencia.']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  voided_at timestamp
+
+  indexes {
+    (financial_profile_id, public_code) [unique, name: 'uk_movement_profile_code']
+    (financial_profile_id, movement_date) [name: 'idx_movements_profile_date']
+    (financial_profile_id, status, movement_date) [name: 'idx_movements_profile_status_date']
+    category_id [name: 'idx_movements_category']
+  }
+
+  checks {
+    `amount > 0` [name: 'chk_movement_amount_positive']
+  }
+
+  Note: 'Hecho financiero. EXPENSE usa origen; INCOME usa destino; TRANSFER usa ambos y no usa categoria.'
+}
+
+Table pending_categorizations {
+  id bigint [pk, increment]
+  identity_id bigint [note: 'Deprecated.']
+  movement_id bigint [not null, unique]
+  suggested_category_id bigint
+  resolved_by_user_id bigint
+  resolved_from_identity_id bigint
+  original_description varchar(255) [note: 'Deprecated: la descripcion permanece en movement.']
+  suggested_keyword varchar(80)
+  confidence numeric(5,2)
+  status varchar(20) [not null, default: 'OPEN', note: 'OPEN, RESOLVED o CANCELLED.']
+  created_at timestamp [not null]
+  resolved_at timestamp
+
+  indexes {
+    (movement_id, status) [name: 'idx_pending_categorizations_movement_status']
+  }
+
+  Note: 'Una categorizacion pendiente por movimiento. La sugerencia de IA nunca confirma ni aprende por si sola.'
+}
+
+Table movement_import_batches {
+  id bigint [pk, increment]
+  financial_profile_id bigint [not null]
+  origin_identity_id bigint
+  public_code varchar(5) [not null]
+  idempotency_key varchar(160)
+  content_hash varchar(64) [not null]
+  status varchar(20) [not null, default: 'PREVIEW', note: 'PREVIEW, COMPLETED, CANCELLED o EXPIRED.']
+  total_lines integer [not null]
+  valid_lines integer [not null]
+  invalid_lines integer [not null]
+  expires_at timestamp [not null]
+  confirmed_at timestamp
+  created_at timestamp [not null]
+
+  indexes {
+    (financial_profile_id, public_code) [unique, name: 'uk_import_profile_code']
+    (financial_profile_id, content_hash, created_at) [name: 'idx_movement_import_batches_profile_hash_created']
+  }
+
+  Note: 'Vista previa persistente de una importacion multilinea. No afecta saldos antes de confirmarse.'
+}
+
+Table movement_import_lines {
+  id bigint [pk, increment]
+  import_batch_id bigint [not null]
+  source_account_id bigint
+  destination_account_id bigint
+  movement_id bigint [unique]
+  line_number integer [not null]
+  status varchar(20) [not null, note: 'VALID, INVALID o IMPORTED.']
+  movement_type varchar(10) [note: 'INCOME, EXPENSE o TRANSFER.']
+  amount numeric(19,2)
+  movement_date date
+  description varchar(255)
+  raw_input varchar(500) [not null, note: 'Linea original; contiene informacion financiera sensible.']
+  error_code varchar(50)
+  created_at timestamp [not null]
+
+  indexes {
+    (import_batch_id, line_number) [unique, name: 'uk_import_line_number']
+    (import_batch_id, status) [name: 'idx_movement_import_lines_batch_status']
+  }
+
+  Note: 'Linea validada de una importacion. movement_id se asigna solo cuando la linea se importa.'
+}
+
+Table movement_drafts {
+  id bigint [pk, increment]
+  financial_profile_id bigint [not null]
+  origin_identity_id bigint
+  source_account_id bigint
+  completed_movement_id bigint [unique]
+  short_code varchar(5) [not null]
+  operation varchar(10) [not null, note: 'CREATE o UPDATE. El modelo actual solo persiste el flujo CREATE.']
+  status varchar(12) [not null, note: 'OPEN, COMPLETED, CANCELLED o EXPIRED.']
+  movement_type varchar(10) [not null, note: 'INCOME, EXPENSE o TRANSFER.']
+  amount numeric(19,2)
+  movement_date date
+  description varchar(255)
+  raw_input varchar(500) [not null, note: 'Entrada parcial original; contiene informacion financiera sensible.']
+  expires_at timestamp [not null]
+  completed_at timestamp
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (financial_profile_id, short_code) [unique, name: 'uk_draft_profile_code']
+    (financial_profile_id, status) [name: 'idx_movement_drafts_profile_status']
+  }
+
+  Note: 'Captura incompleta. No participa en calculos hasta crear un movimiento.'
+}
+
+Table movement_revisions {
+  id bigint [pk, increment]
+  movement_id bigint [not null]
+  changed_by_user_id bigint [not null]
+  changed_from_identity_id bigint
+  movement_version bigint [not null]
+  change_type varchar(10) [not null, note: 'UPDATE o VOID.']
+  reason varchar(255)
+  snapshot jsonb [not null, note: 'Estado financiero anterior del movimiento.']
+  created_at timestamp [not null]
+
+  indexes {
+    (movement_id, movement_version) [unique, name: 'uk_revision_movement_version']
+    (movement_id, created_at) [name: 'idx_movement_revisions_movement_created']
+  }
+
+  Note: 'Auditoria inmutable de correcciones y anulaciones.'
+}
+
+Table notification_queue_items {
+  id bigint [pk, increment]
+  movement_draft_id bigint [not null]
+  destination_identity_id bigint [not null]
+  notification_type varchar(30) [not null, note: 'Actualmente DRAFT_REMINDER.']
+  status varchar(15) [not null, note: 'PENDING, SENT, CANCELLED o FAILED.']
+  scheduled_at timestamp [not null]
+  attempts integer [not null, default: 0]
+  sent_at timestamp
+  last_error_code varchar(50)
+  created_at timestamp [not null]
+
+  indexes {
+    (status, scheduled_at) [name: 'idx_notifications_status_schedule']
+  }
+
+  Note: 'Cola persistente de recordatorios. No almacena el contenido financiero del draft.'
+}
+
+Table inbound_event_receipts {
+  id bigint [pk, increment]
+  channel varchar(30) [not null]
+  external_event_id varchar(160) [not null]
+  status varchar(20) [not null, note: 'Check de base de datos: PROCESSING, COMPLETED o FAILED.']
+  received_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (channel, external_event_id) [unique, name: 'uk_inbound_event_receipt']
+  }
+
+  checks {
+    `status IN ('PROCESSING', 'COMPLETED', 'FAILED')` [name: 'ck_inbound_event_status']
+  }
+
+  Note: 'Recibo tecnico para idempotencia del canal. No contiene el texto ni la respuesta.'
+}
+
+Ref: financial_profiles.user_id > users.id
+
+Ref: user_channel_identities.user_id > users.id
+Ref: user_channel_identities.active_profile_id > financial_profiles.id
+
+Ref: accounts.financial_profile_id > financial_profiles.id
+
+Ref: categories.financial_profile_id > financial_profiles.id
+Ref: categories.parent_id > categories.id
+Ref: categories.user_id > users.id
+
+Ref: category_keywords.category_id > categories.id
+Ref: category_keywords.financial_profile_id > financial_profiles.id
+
+Ref: movements.financial_profile_id > financial_profiles.id
+Ref: movements.source_account_id > accounts.id
+Ref: movements.destination_account_id > accounts.id
+Ref: movements.category_id > categories.id
+Ref: movements.created_from_identity_id > user_channel_identities.id
+
+Ref: pending_categorizations.identity_id > user_channel_identities.id
+Ref: movements.id - pending_categorizations.movement_id
+Ref: pending_categorizations.suggested_category_id > categories.id
+Ref: pending_categorizations.resolved_by_user_id > users.id
+Ref: pending_categorizations.resolved_from_identity_id > user_channel_identities.id
+
+Ref: movement_import_batches.financial_profile_id > financial_profiles.id
+Ref: movement_import_batches.origin_identity_id > user_channel_identities.id
+
+Ref: movement_import_lines.import_batch_id > movement_import_batches.id
+Ref: movement_import_lines.source_account_id > accounts.id
+Ref: movement_import_lines.destination_account_id > accounts.id
+Ref: movements.id - movement_import_lines.movement_id
+
+Ref: movement_drafts.financial_profile_id > financial_profiles.id
+Ref: movement_drafts.origin_identity_id > user_channel_identities.id
+Ref: movement_drafts.source_account_id > accounts.id
+Ref: movements.id - movement_drafts.completed_movement_id
+
+Ref: movement_revisions.movement_id > movements.id
+Ref: movement_revisions.changed_by_user_id > users.id
+Ref: movement_revisions.changed_from_identity_id > user_channel_identities.id
+
+Ref: notification_queue_items.movement_draft_id > movement_drafts.id
+Ref: notification_queue_items.destination_identity_id > user_channel_identities.id
+
+TableGroup identity_and_profiles {
+  users
+  financial_profiles
+  user_channel_identities
+  accounts
+}
+
+TableGroup classification {
+  categories
+  category_keywords
+  pending_categorizations
+}
+
+TableGroup financial_records {
+  movements
+  movement_revisions
+}
+
+TableGroup capture_and_import {
+  movement_drafts
+  notification_queue_items
+  movement_import_batches
+  movement_import_lines
+}
+
+TableGroup inbound_operations {
+  inbound_event_receipts
+}
