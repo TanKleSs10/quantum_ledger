@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateExpenseInput;
@@ -23,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class CreateMovementUseCase {
+    private static final Logger log = LoggerFactory.getLogger(CreateMovementUseCase.class);
     private static final int PUBLIC_CODE_GENERATION_ATTEMPTS = 5;
 
     private final FinancialAccessGuard financialAccessGuard;
@@ -49,8 +53,7 @@ public class CreateMovementUseCase {
     }
 
     public MovementResult createExpense(CreateExpenseInput input) {
-        System.out.println("[CreateMovementUseCase] create expense started: channel="
-                + input.channel());
+        log.debug("event=movement_create outcome=started type=EXPENSE channel={}", input.channel());
         AuthorizedFinancialContext context = financialAccessGuard.requireAuthorizedProfile(
                 input.channel(),
                 input.externalId()

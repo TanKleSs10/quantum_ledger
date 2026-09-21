@@ -3,10 +3,13 @@ package com.quantummd.quantumledger.service.inbound;
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.service.MessageRouterService;
 import com.quantummd.quantumledger.support.TextNormalizers;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ChatInboundService {
+    private static final Logger log = LoggerFactory.getLogger(ChatInboundService.class);
     private final MessageRouterService messageRouterService;
 
     public ChatInboundService(MessageRouterService messageRouterService) {
@@ -21,9 +24,9 @@ public class ChatInboundService {
                 in.isCommand()
         );
 
-        System.out.println("[ChatInboundService] inbound message received: channel="
-                + normalized.channel()
-                + ", isCommand=" + normalized.isCommand());
+        log.debug("event=chat_message_received channel={} command={}",
+                normalized.channel(),
+                normalized.isCommand());
 
         return messageRouterService.route(normalized);
     }

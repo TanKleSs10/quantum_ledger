@@ -1,6 +1,8 @@
 package com.quantummd.quantumledger.service.scheduling;
 
 import com.quantummd.quantumledger.usecase.SendDraftRemindersUseCase;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -8,6 +10,7 @@ import java.time.LocalDateTime;
 
 @Component
 public class DraftReminderScheduler {
+    private static final Logger log = LoggerFactory.getLogger(DraftReminderScheduler.class);
     private final SendDraftRemindersUseCase sendDraftRemindersUseCase;
 
     public DraftReminderScheduler(SendDraftRemindersUseCase sendDraftRemindersUseCase) {
@@ -21,7 +24,7 @@ public class DraftReminderScheduler {
     public void sendDueReminders() {
         int sent = sendDraftRemindersUseCase.sendDue(LocalDateTime.now());
         if (sent > 0) {
-            System.out.println("[DraftReminderScheduler] reminders sent=" + sent);
+            log.info("event=draft_reminders outcome=sent count={}", sent);
         }
     }
 }

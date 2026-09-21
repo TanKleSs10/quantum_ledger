@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.SummaryData;
 import com.quantummd.quantumledger.usecase.SummaryUseCase;
@@ -11,6 +14,7 @@ import java.util.Map;
 
 @Component
 public class SummaryCommand implements ChatCommand {
+    private static final Logger log = LoggerFactory.getLogger(SummaryCommand.class);
 
     private final SummaryUseCase summaryUseCase;
 
@@ -21,9 +25,8 @@ public class SummaryCommand implements ChatCommand {
     @Override
     public String execute(IncomingMessageDTO incoming) {
         String raw = commandPayload(incoming.rawText());
-        System.out.println("[SummaryCommand] executing /resumen for channel="
-                + incoming.channel()
-                + ", hasArguments=" + !raw.isBlank());
+        log.debug("event=command_execution outcome=started command=/resumen channel={} hasArguments={}",
+                incoming.channel(), !raw.isBlank());
 
         if (!raw.isBlank()) {
             return "/resumen no recibe parámetros por el momento.";
@@ -37,7 +40,7 @@ public class SummaryCommand implements ChatCommand {
 
             return formatSummary(summaryData);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[SummaryCommand] summary failed.");
+            log.debug("event=command_execution outcome=rejected command=/resumen reason=business_validation");
             return exception.getMessage();
         }
     }

@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.LoginResult;
 import com.quantummd.quantumledger.entity.AuthorizationStatus;
 import com.quantummd.quantumledger.entity.Channel;
@@ -19,6 +22,7 @@ import java.util.List;
 
 @Component
 public class LoginOrRegisterUseCase {
+    private static final Logger log = LoggerFactory.getLogger(LoginOrRegisterUseCase.class);
     private static final String DEFAULT_PROFILE_NAME = "Mis finanzas";
     private static final int DEFAULT_PERIOD_START_DAY = 15;
 
@@ -38,8 +42,7 @@ public class LoginOrRegisterUseCase {
 
     @Transactional
     public LoginResult loginOrRegister(Channel channel, String externalId) {
-        System.out.println("[LoginOrRegisterUseCase] loginOrRegister started: channel="
-                + channel);
+        log.debug("event=login outcome=started channel={}", channel);
         return loginService.findIdentity(channel, externalId)
                 .map(this::loginExisting)
                 .orElseGet(() -> registerNew(channel, externalId));
@@ -60,20 +63,21 @@ public class LoginOrRegisterUseCase {
         }
 
         if (authorizationStatus != AuthorizationStatus.AUTHORIZED) {
-            System.out.println("[LoginOrRegisterUseCase] channel identity not authorized: status="
-                    + authorizationStatus);
+            log.warn("event=authorization outcome=rejected channel={} status={}",
+                    identity.getChannel(), authorizationStatus);
             return new LoginResult(identity.getUser(), false, authorizationStatus);
         }
 
         if (ensureActiveProfile(identity)) {
             loginService.saveIdentity(identity);
         }
-        System.out.println("[LoginOrRegisterUseCase] existing user found: userId=" + identity.getUser().getId());
+        log.info("event=login outcome=success channel={} existingUser=true userId={}",
+                identity.getChannel(), identity.getUser().getId());
         return new LoginResult(identity.getUser(), false, AuthorizationStatus.AUTHORIZED);
     }
 
     private LoginResult registerNew(Channel channel, String externalId) {
-        System.out.println("[LoginOrRegisterUseCase] registering new user for channel identity");
+        log.info("event=registration outcome=started channel={}", channel);
         User user = loginService.saveUser(new User());
 
         UserChannelIdentity identity = new UserChannelIdentity();
@@ -118,8 +122,7 @@ public class LoginOrRegisterUseCase {
 
         identity.setActiveProfile(profile);
         accountService.ensureDefaultCashAccount(profile);
-        System.out.println("[LoginOrRegisterUseCase] active financial profile assigned: profileId="
-                + profile.getId());
+        log.info("event=financial_profile_assigned outcome=success profileId={}", profile.getId());
         return true;
     }
 

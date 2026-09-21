@@ -1,12 +1,15 @@
 package com.quantummd.quantumledger.service.outbound;
 
 import com.quantummd.quantumledger.entity.Channel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
 public class TelegramMessageSenderService implements MessageSenderService {
+    private static final Logger log = LoggerFactory.getLogger(TelegramMessageSenderService.class);
 
     private final RestClient restClient;
     private final String botToken;
@@ -19,17 +22,17 @@ public class TelegramMessageSenderService implements MessageSenderService {
             throw new IllegalStateException("telegram.bot-token no está configurado.");
         }
 
-        System.out.println("[TelegramMessageSenderService] bot token configured.");
+        log.info("event=telegram_sender_initialized outcome=success");
     }
 
     @Override
     public void send(Channel channel, String externalUserId, String text) {
         if (channel != Channel.TELEGRAM) {
-            System.out.println("[TelegramMessageSenderService] skipping unsupported channel=" + channel);
+            log.warn("event=telegram_delivery outcome=unsupported_channel channel={}", channel);
             return;
         }
 
-        System.out.println("[TelegramMessageSenderService] sending message.");
+        log.debug("event=telegram_delivery outcome=started channel={}", channel);
 
         try {
             restClient.post()
@@ -37,10 +40,11 @@ public class TelegramMessageSenderService implements MessageSenderService {
                     .body(new SendMessageRequest(externalUserId, text))
                     .retrieve()
                     .toBodilessEntity();
-            System.out.println("[TelegramMessageSenderService] message sent");
+            log.info("event=telegram_delivery outcome=success channel={}", channel);
         } catch (RuntimeException exception) {
-            System.out.println("[TelegramMessageSenderService] message send failed: errorType="
-                    + exception.getClass().getSimpleName());
+            log.warn("event=telegram_delivery outcome=failure channel={} errorType={}",
+                    channel,
+                    exception.getClass().getSimpleName());
             throw exception;
         }
     }

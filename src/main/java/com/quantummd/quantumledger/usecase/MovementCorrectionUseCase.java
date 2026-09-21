@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.dto.CorrectionDTOs.MovementCorrectionResult;
@@ -18,6 +21,7 @@ import java.util.Optional;
 
 @Component
 public class MovementCorrectionUseCase {
+    private static final Logger log = LoggerFactory.getLogger(MovementCorrectionUseCase.class);
     private final FinancialAccessGuard accessGuard;
     private final MovementService movementService;
     private final MovementRevisionService revisionService;
@@ -45,8 +49,8 @@ public class MovementCorrectionUseCase {
                 "Corrección de " + normalizedField);
         applyChange(context, movement, normalizedField, value);
         Movement saved = movementService.save(movement);
-        System.out.println("[MovementCorrectionUseCase] movement updated: code=" + saved.getPublicCode()
-                + ", field=" + normalizedField + ", version=" + saved.getVersion());
+        log.info("event=movement_updated outcome=success code={} field={} version={}",
+                saved.getPublicCode(), normalizedField, saved.getVersion());
         return new MovementCorrectionResult(saved, normalizedField);
     }
 
@@ -59,7 +63,7 @@ public class MovementCorrectionUseCase {
         revisionService.record(movement, context.identity(), MovementRevisionType.VOID, cleanReason);
         pendingService.cancelOpen(movement);
         Movement saved = movementService.voidMovement(movement);
-        System.out.println("[MovementCorrectionUseCase] movement voided: code=" + saved.getPublicCode());
+        log.info("event=movement_voided outcome=success code={}", saved.getPublicCode());
         return new MovementCorrectionResult(saved, "anular");
     }
 

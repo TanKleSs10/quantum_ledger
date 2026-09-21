@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileResponse;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileUpdate;
@@ -11,6 +14,7 @@ import java.util.Locale;
 
 @Component
 public class ProfileCommand implements ChatCommand {
+    private static final Logger log = LoggerFactory.getLogger(ProfileCommand.class);
     private final ProfileUseCase profileUseCase;
 
     public ProfileCommand(ProfileUseCase profileUseCase) {
@@ -21,7 +25,7 @@ public class ProfileCommand implements ChatCommand {
     public String execute(IncomingMessageDTO incoming) {
         String text = incoming.rawText() == null ? "" : incoming.rawText().trim();
         String[] commandParts = text.split("\\s+", 3);
-        System.out.println("[ProfileCommand] executing /perfil.");
+        log.debug("event=command_execution outcome=started command=/perfil channel={}", incoming.channel());
 
         if (commandParts.length < 2) {
             return showProfile(incoming);
@@ -29,7 +33,7 @@ public class ProfileCommand implements ChatCommand {
 
         String subcommand = commandParts[1].toLowerCase(Locale.ROOT);
         String raw = commandParts.length == 3 ? commandParts[2].trim() : "";
-        System.out.println("[ProfileCommand] subcommand='" + subcommand + "'");
+        log.debug("event=command_execution outcome=subcommand command=/perfil subcommand={}", subcommand);
 
         return switch (subcommand) {
             case "config" -> configureInitialProfile(incoming, raw);
@@ -44,7 +48,7 @@ public class ProfileCommand implements ChatCommand {
 
     private String showProfile(IncomingMessageDTO incoming) {
         try {
-            System.out.println("[ProfileCommand] show profile started");
+            log.debug("event=profile_command outcome=show_started");
             ProfileResponse profile = profileUseCase.getProfile(
                     incoming.channel(),
                     incoming.externalUserId()
@@ -52,7 +56,7 @@ public class ProfileCommand implements ChatCommand {
 
             return formatProfile(profile);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] show profile failed.");
+            log.debug("event=profile_command outcome=rejected action=show reason=business_validation");
             return exception.getMessage();
         }
     }
@@ -84,9 +88,9 @@ public class ProfileCommand implements ChatCommand {
     }
 
     private String configureInitialProfile(IncomingMessageDTO incoming, String raw) {
-        System.out.println("[ProfileCommand] configure initial profile started");
+        log.debug("event=profile_command outcome=configure_started");
         if (raw.isBlank()) {
-            System.out.println("[ProfileCommand] config rejected: empty payload");
+            log.debug("event=profile_command outcome=rejected action=configure reason=empty_payload");
             return """
                     Para configurar tu perfil inicial usa:
                     /perfil config [nombre], [día de corte], [presupuesto mensual], [ahorro]
@@ -99,7 +103,8 @@ public class ProfileCommand implements ChatCommand {
         String[] parts = raw.split(",", -1);
 
         if (parts.length != 4) {
-            System.out.println("[ProfileCommand] config rejected: expected 4 parts, received=" + parts.length);
+            log.debug("event=profile_command outcome=rejected action=configure reason=invalid_field_count fieldCount={}",
+                    parts.length);
             return """
                     Para terminar tu configuración inicial usa:
                     /perfil config [nombre], [día de corte], [presupuesto mensual], [ahorro]
@@ -119,14 +124,14 @@ public class ProfileCommand implements ChatCommand {
                     parseAmount(parts[3])
             );
         } catch (NumberFormatException exception) {
-            System.out.println("[ProfileCommand] config rejected: invalid numeric value");
+            log.debug("event=profile_command outcome=rejected action=configure reason=invalid_number");
             return "El corte, presupuesto y ahorro deben ser números. Ejemplo: /perfil config Diego, 15, 12000, 3000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] config failed.");
+            log.debug("event=profile_command outcome=rejected action=configure reason=business_validation");
             return exception.getMessage();
         }
 
-        System.out.println("[ProfileCommand] initial profile configured successfully");
+        log.debug("event=profile_command outcome=success action=configure");
         return """
                 Listo, guardé tu configuración inicial.
 
@@ -138,7 +143,7 @@ public class ProfileCommand implements ChatCommand {
     }
 
     private String updateName(IncomingMessageDTO incoming, String raw) {
-        System.out.println("[ProfileCommand] update name started");
+        log.debug("event=profile_command outcome=update_started field=name");
         if (raw.isBlank()) {
             return "Dime el nombre que quieres guardar. Ejemplo: /perfil nombre Diego";
         }
@@ -150,7 +155,7 @@ public class ProfileCommand implements ChatCommand {
                     new ProfileUpdate(cleanedText(raw), null, null, null)
             );
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update name failed.");
+            log.debug("event=profile_command outcome=rejected action=update field=name reason=business_validation");
             return exception.getMessage();
         }
 
@@ -158,7 +163,7 @@ public class ProfileCommand implements ChatCommand {
     }
 
     private String updatePeriodStartDay(IncomingMessageDTO incoming, String raw) {
-        System.out.println("[ProfileCommand] update period start day started");
+        log.debug("event=profile_command outcome=update_started field=periodStartDay");
         if (raw.isBlank()) {
             return "Dime el día de inicio de tu corte. Ejemplo: /perfil corte 15";
         }
@@ -172,10 +177,10 @@ public class ProfileCommand implements ChatCommand {
                     new ProfileUpdate(null, periodStartDay, null, null)
             );
         } catch (NumberFormatException exception) {
-            System.out.println("[ProfileCommand] update period start day rejected: invalid number");
+            log.debug("event=profile_command outcome=rejected action=update field=periodStartDay reason=invalid_number");
             return "El día de corte debe ser un número entre 1 y 31. Ejemplo: /perfil corte 15";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update period start day failed.");
+            log.debug("event=profile_command outcome=rejected action=update field=periodStartDay reason=business_validation");
             return exception.getMessage();
         }
 
@@ -183,7 +188,7 @@ public class ProfileCommand implements ChatCommand {
     }
 
     private String updateMonthlyBudget(IncomingMessageDTO incoming, String raw) {
-        System.out.println("[ProfileCommand] update monthly budget started");
+        log.debug("event=profile_command outcome=update_started field=monthlyBudget");
         if (raw.isBlank()) {
             return "Dime tu presupuesto mensual. Ejemplo: /perfil presupuesto 12000";
         }
@@ -197,10 +202,10 @@ public class ProfileCommand implements ChatCommand {
                     new ProfileUpdate(null, null, monthlyBudget, null)
             );
         } catch (NumberFormatException exception) {
-            System.out.println("[ProfileCommand] update monthly budget rejected: invalid number");
+            log.debug("event=profile_command outcome=rejected action=update field=monthlyBudget reason=invalid_number");
             return "El presupuesto mensual debe ser un número. Ejemplo: /perfil presupuesto 12000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update monthly budget failed.");
+            log.debug("event=profile_command outcome=rejected action=update field=monthlyBudget reason=business_validation");
             return exception.getMessage();
         }
 
@@ -208,7 +213,7 @@ public class ProfileCommand implements ChatCommand {
     }
 
     private String updateSavingsFloor(IncomingMessageDTO incoming, String raw) {
-        System.out.println("[ProfileCommand] update savings floor started");
+        log.debug("event=profile_command outcome=update_started field=savingsFloor");
         if (raw.isBlank()) {
             return "Dime tu ahorro objetivo. Ejemplo: /perfil ahorro 3000";
         }
@@ -222,10 +227,10 @@ public class ProfileCommand implements ChatCommand {
                     new ProfileUpdate(null, null, null, savingsFloor)
             );
         } catch (NumberFormatException exception) {
-            System.out.println("[ProfileCommand] update savings floor rejected: invalid number");
+            log.debug("event=profile_command outcome=rejected action=update field=savingsFloor reason=invalid_number");
             return "El ahorro objetivo debe ser un número. Ejemplo: /perfil ahorro 3000";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ProfileCommand] update savings floor failed.");
+            log.debug("event=profile_command outcome=rejected action=update field=savingsFloor reason=business_validation");
             return exception.getMessage();
         }
 

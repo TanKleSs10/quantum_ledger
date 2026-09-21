@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileResponse;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileUpdate;
@@ -13,6 +16,7 @@ import java.math.BigDecimal;
 
 @Component
 public class ProfileUseCase {
+    private static final Logger log = LoggerFactory.getLogger(ProfileUseCase.class);
     private final FinancialAccessGuard financialAccessGuard;
     private final ProfileService profileService;
 
@@ -26,8 +30,7 @@ public class ProfileUseCase {
 
     @Transactional(readOnly = true)
     public boolean hasPendingInitialSetup(Channel channel, String externalId) {
-        System.out.println("[ProfileUseCase] checking pending initial setup: channel="
-                + channel);
+        log.debug("event=profile_setup_check outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return context.identity().getPendingAction() == PendingAction.INITIAL_PROFILE_SETUP;
@@ -35,8 +38,7 @@ public class ProfileUseCase {
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(Channel channel, String externalId) {
-        System.out.println("[ProfileUseCase] get profile started: channel="
-                + channel);
+        log.debug("event=profile_get outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return profileService.getProfile(context.profile());
@@ -44,8 +46,7 @@ public class ProfileUseCase {
 
     @Transactional
     public void updateProfile(Channel channel, String externalId, ProfileUpdate update) {
-        System.out.println("[ProfileUseCase] update profile started: channel="
-                + channel);
+        log.debug("event=profile_update outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         profileService.updateProfile(context.profile(), update);
@@ -60,8 +61,7 @@ public class ProfileUseCase {
             BigDecimal monthlyBudget,
             BigDecimal savingsFloor
     ) {
-        System.out.println("[ProfileUseCase] configure initial profile started: channel="
-                + channel);
+        log.debug("event=profile_configure outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         profileService.updateProfile(context.profile(), new ProfileUpdate(
@@ -71,7 +71,6 @@ public class ProfileUseCase {
                 savingsFloor
         ));
         context.identity().setPendingAction(null);
-        System.out.println("[ProfileUseCase] initial profile configured: profileId="
-                + context.profile().getId());
+        log.info("event=profile_configure outcome=success profileId={}", context.profile().getId());
     }
 }

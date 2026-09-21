@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.MovementDTOs.CreatePendingCategorizationRequest;
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.FinancialProfile;
@@ -19,6 +22,7 @@ import java.util.List;
 
 @Service
 public class PendingCategorizationService {
+    private static final Logger log = LoggerFactory.getLogger(PendingCategorizationService.class);
     private final PendingCategorizationRepository pendingCategorizationRepository;
 
     public PendingCategorizationService(PendingCategorizationRepository pendingCategorizationRepository) {
@@ -36,8 +40,7 @@ public class PendingCategorizationService {
         pending.setConfidence(request.confidence());
 
         PendingCategorization savedPending = pendingCategorizationRepository.save(pending);
-        System.out.println("[PendingCategorizationService] pending categorization saved: movementId="
-                + request.movement().getId());
+        log.info("event=pending_categorization outcome=created movementId={}", request.movement().getId());
         return savedPending;
     }
 
@@ -113,8 +116,8 @@ public class PendingCategorizationService {
         pending.setSuggestedKeyword(suggestedKeyword);
         pending.setConfidence(confidence);
         PendingCategorization updatedPending = pendingCategorizationRepository.save(pending);
-        System.out.println("[PendingCategorizationService] pending categorization suggestion updated: movementId="
-                + pending.getMovement().getId());
+        log.info("event=pending_categorization outcome=suggestion_updated movementId={}",
+                pending.getMovement().getId());
         return updatedPending;
     }
 
@@ -129,8 +132,8 @@ public class PendingCategorizationService {
         pending.setResolvedFromIdentity(resolvedFromIdentity);
         pending.setResolvedAt(LocalDateTime.now());
         PendingCategorization resolvedPending = pendingCategorizationRepository.save(pending);
-        System.out.println("[PendingCategorizationService] pending categorization resolved: movementId="
-                + pending.getMovement().getId());
+        log.info("event=pending_categorization outcome=resolved movementId={}",
+                pending.getMovement().getId());
         return resolvedPending;
     }
 }

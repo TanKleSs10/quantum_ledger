@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import org.springframework.stereotype.Component;
 
@@ -7,6 +10,7 @@ import java.util.Map;
 
 @Component
 public class ChatCommandFactory {
+    private static final Logger log = LoggerFactory.getLogger(ChatCommandFactory.class);
     private final Map<String, ChatCommand> commands;
 
     public ChatCommandFactory(
@@ -39,15 +43,16 @@ public class ChatCommandFactory {
 
     public ChatCommand resolve(String text) {
         String commandKey = text.trim().split("\\s+", 2)[0];
-        System.out.println("[ChatCommandFactory] resolving commandKey='" + commandKey + "'");
+        log.debug("event=command_resolution outcome=started command={}", commandKey);
 
         ChatCommand command = commands.getOrDefault(commandKey, this::unknownCommand);
-        System.out.println("[ChatCommandFactory] command found=" + commands.containsKey(commandKey));
+        log.debug("event=command_resolution outcome={} command={}",
+                commands.containsKey(commandKey) ? "found" : "not_found", commandKey);
         return command;
     }
 
     private String unknownCommand(IncomingMessageDTO incoming) {
-        System.out.println("[ChatCommandFactory] unknown command received.");
+        log.debug("event=command_execution outcome=unknown_command");
         return "No reconozco ese comando. Usa /ayuda para ver las opciones disponibles.";
     }
 

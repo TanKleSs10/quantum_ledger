@@ -1,15 +1,18 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import org.springframework.stereotype.Component;
 
 @Component
 public class HelpCommand implements ChatCommand {
+    private static final Logger log = LoggerFactory.getLogger(HelpCommand.class);
 
     @Override
     public String execute(IncomingMessageDTO incoming) {
-        System.out.println("[HelpCommand] executing /ayuda for channel="
-                + incoming.channel());
+        log.debug("event=command_execution outcome=started command=/ayuda channel={}", incoming.channel());
 
         return """
                 Claro, te ayudo a ubicarte.

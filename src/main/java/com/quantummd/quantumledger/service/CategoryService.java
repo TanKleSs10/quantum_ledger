@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.CategoryKeyword;
 import com.quantummd.quantumledger.entity.CategoryKeywordSource;
@@ -18,6 +21,7 @@ import java.util.Optional;
 
 @Service
 public class CategoryService {
+    private static final Logger log = LoggerFactory.getLogger(CategoryService.class);
     private final CategoryKeywordRepository categoryKeywordRepository;
     private final CategoryRepository categoryRepository;
 
@@ -112,7 +116,7 @@ public class CategoryService {
         categoryKeyword.setSource(CategoryKeywordSource.USER_CONFIRMED);
         categoryKeyword.setConfirmedAt(LocalDateTime.now());
         categoryKeywordRepository.save(categoryKeyword);
-        System.out.println("[CategoryService] category keyword saved: categoryId="
-                + category.getId());
+        log.info("event=category_keyword outcome=created categoryId={} source={}",
+                category.getId(), CategoryKeywordSource.USER_CONFIRMED);
     }
 }

@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpensePeriod;
@@ -18,6 +21,7 @@ import java.util.stream.Collectors;
 
 @Component
 public class SummaryUseCase {
+    private static final Logger log = LoggerFactory.getLogger(SummaryUseCase.class);
     private final FinancialAccessGuard financialAccessGuard;
     private final ExpensesService expensesService;
 
@@ -31,8 +35,7 @@ public class SummaryUseCase {
 
     @Transactional(readOnly = true)
     public SummaryData getCurrentPeriodSummary(Channel channel, String externalId) {
-        System.out.println("[SummaryUseCase] get current period summary started: channel="
-                + channel);
+        log.debug("event=summary_requested outcome=started channel={}", channel);
 
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);

@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileResponse;
 import com.quantummd.quantumledger.dto.ProfileDTOs.ProfileUpdate;
 import com.quantummd.quantumledger.entity.FinancialProfile;
@@ -11,10 +14,10 @@ import java.math.BigDecimal;
 
 @Service
 public class ProfileService {
+    private static final Logger log = LoggerFactory.getLogger(ProfileService.class);
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(FinancialProfile profile) {
-        System.out.println("[ProfileService] getting financial profile: profileId=" + profile.getId());
-        System.out.println("[ProfileService] financial profile found: profileId=" + profile.getId());
+        log.debug("event=financial_profile_query outcome=success profileId={}", profile.getId());
         return entityToObject(profile);
     }
 
@@ -29,9 +32,9 @@ public class ProfileService {
 
     @Transactional
     public void updateProfile(FinancialProfile profile, ProfileUpdate update) {
-        System.out.println("[ProfileService] updating profile: profileId=" + profile.getId());
+        log.debug("event=financial_profile_update outcome=started profileId={}", profile.getId());
         applyUpdate(profile, update);
-        System.out.println("[ProfileService] profile updated: profileId=" + profile.getId());
+        log.info("event=financial_profile_update outcome=success profileId={}", profile.getId());
     }
 
     private void applyUpdate(FinancialProfile profile, ProfileUpdate update) {

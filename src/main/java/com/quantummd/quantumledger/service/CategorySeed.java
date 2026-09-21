@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.entity.Category;
 import com.quantummd.quantumledger.entity.CategoryKeyword;
 import com.quantummd.quantumledger.entity.CategoryKeywordSource;
@@ -21,6 +24,7 @@ import java.util.Set;
 
 @Component
 public class CategorySeed implements ApplicationRunner {
+    private static final Logger log = LoggerFactory.getLogger(CategorySeed.class);
     private final CategoryRepository categoryRepository;
     private final CategoryKeywordRepository keywordRepository;
 
@@ -98,8 +102,8 @@ public class CategorySeed implements ApplicationRunner {
         deactivateRemovedCategories(categoriesByKey, activeCategoryKeys);
         deactivateRemovedKeywords(systemKeywords, activeKeywordIds);
 
-        System.out.println("[CategorySeed] category catalog ready: createdCategories="
-                + categoriesCreated + ", createdKeywords=" + keywordsCreated);
+        log.info("event=category_seed outcome=completed createdCategories={} createdKeywords={}",
+                categoriesCreated, keywordsCreated);
     }
 
     private Category upsertCategory(
@@ -155,7 +159,7 @@ public class CategorySeed implements ApplicationRunner {
             if (existing != null) {
                 if (activeKeywordIds.contains(existing.getId())
                         && !existing.getCategory().getId().equals(category.getId())) {
-                    System.out.println("[CategorySeed] skipped duplicate catalog keyword.");
+                    log.debug("event=category_seed outcome=duplicate_keyword_skipped");
                     continue;
                 }
                 if (!existing.getCategory().getId().equals(category.getId()) || !existing.isActive()) {

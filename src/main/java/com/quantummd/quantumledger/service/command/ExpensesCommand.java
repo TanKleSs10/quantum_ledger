@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
@@ -11,6 +14,7 @@ import java.util.List;
 
 @Component
 public class ExpensesCommand implements ChatCommand {
+    private static final Logger log = LoggerFactory.getLogger(ExpensesCommand.class);
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 50;
 
@@ -23,9 +27,8 @@ public class ExpensesCommand implements ChatCommand {
     @Override
     public String execute(IncomingMessageDTO incoming) {
         String raw = commandPayload(incoming.rawText());
-        System.out.println("[ExpensesCommand] executing /gastos for channel="
-                + incoming.channel()
-                + ", hasLimit=" + !raw.isBlank());
+        log.debug("event=command_execution outcome=started command=/gastos channel={} hasLimit={}",
+                incoming.channel(), !raw.isBlank());
 
         int limit;
         try {
@@ -38,10 +41,10 @@ public class ExpensesCommand implements ChatCommand {
 
             return formatExpenses(expenses, limit);
         } catch (NumberFormatException exception) {
-            System.out.println("[ExpensesCommand] invalid limit received");
+            log.debug("event=command_execution outcome=rejected command=/gastos reason=invalid_limit");
             return "La cantidad debe ser un número entero. Ejemplo: /gastos 10";
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ExpensesCommand] list expenses failed.");
+            log.debug("event=command_execution outcome=rejected command=/gastos reason=business_validation");
             return exception.getMessage();
         }
     }

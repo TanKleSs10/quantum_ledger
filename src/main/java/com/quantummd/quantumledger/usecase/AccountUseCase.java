@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.entity.Account;
 import com.quantummd.quantumledger.entity.AccountType;
@@ -13,6 +16,7 @@ import java.util.List;
 
 @Component
 public class AccountUseCase {
+    private static final Logger log = LoggerFactory.getLogger(AccountUseCase.class);
     private final FinancialAccessGuard financialAccessGuard;
     private final AccountService accountService;
 
@@ -33,8 +37,7 @@ public class AccountUseCase {
             String lastFourDigits,
             BigDecimal creditLimit
     ) {
-        System.out.println("[AccountUseCase] create account started: channel="
-                + channel);
+        log.debug("event=account_create outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.createAccount(
@@ -48,8 +51,7 @@ public class AccountUseCase {
 
     @Transactional(readOnly = true)
     public List<Account> listActiveAccounts(Channel channel, String externalId) {
-        System.out.println("[AccountUseCase] list active accounts started: channel="
-                + channel);
+        log.debug("event=account_list outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.listActiveAccounts(context.profile());
@@ -57,8 +59,7 @@ public class AccountUseCase {
 
     @Transactional
     public Account deactivateAccount(Channel channel, String externalId, String alias) {
-        System.out.println("[AccountUseCase] deactivate account started: channel="
-                + channel);
+        log.debug("event=account_deactivate outcome=started channel={}", channel);
         AuthorizedFinancialContext context =
                 financialAccessGuard.requireAuthorizedProfile(channel, externalId);
         return accountService.deactivateAccount(context.profile(), alias);

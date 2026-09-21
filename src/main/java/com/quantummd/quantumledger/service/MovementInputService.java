@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateExpenseInput;
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateTransferInput;
@@ -20,6 +23,7 @@ import java.time.format.DateTimeParseException;
 
 @Service
 public class MovementInputService {
+    private static final Logger log = LoggerFactory.getLogger(MovementInputService.class);
     private final CreateMovementUseCase createMovementUseCase;
     private final CreateTransferUseCase createTransferUseCase;
     private final MovementInputParser parser;
@@ -42,12 +46,12 @@ public class MovementInputService {
 
     public String handle(IncomingMessageDTO in) {
         if (parser.looksLikeTransfer(in.rawText())) {
-            System.out.println("[MovementInputService] transfer detected. Parsing input.");
+            log.debug("event=movement_input outcome=transfer_detected channel={}", in.channel());
             return createTransfer(in);
         }
 
         if (parser.looksLikeMovement(in.rawText())) {
-            System.out.println("[MovementInputService] movement detected. Parsing input.");
+            log.debug("event=movement_input outcome=expense_detected channel={}", in.channel());
             return createMovement(in);
         }
 
@@ -56,7 +60,7 @@ public class MovementInputService {
             return createDraft(in, candidate.get());
         }
 
-        System.out.println("[MovementInputService] text does not match movement format.");
+        log.debug("event=movement_input outcome=unrecognized channel={}", in.channel());
         return movementHelp();
     }
 
@@ -74,7 +78,7 @@ public class MovementInputService {
         try {
             ValidatedMovementInput movementInput = parser.parseMovement(in.rawText());
 
-            System.out.println("[MovementInputService] movement parsed successfully.");
+            log.debug("event=movement_input outcome=parsed movementType=EXPENSE channel={}", in.channel());
 
             MovementResult result = createMovementUseCase.createExpense(new CreateExpenseInput(
                     in.channel(),

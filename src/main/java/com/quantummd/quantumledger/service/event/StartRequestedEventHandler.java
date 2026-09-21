@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.event;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.LoginResult;
 import com.quantummd.quantumledger.entity.AuthorizationStatus;
 import com.quantummd.quantumledger.usecase.LoginOrRegisterUseCase;
@@ -8,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class StartRequestedEventHandler implements InternalEventHandler<StartRequestedEvent, String> {
+    private static final Logger log = LoggerFactory.getLogger(StartRequestedEventHandler.class);
     private final LoginOrRegisterUseCase loginOrRegisterUseCase;
     private final ProfileUseCase profileUseCase;
 
@@ -26,12 +30,11 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
 
     @Override
     public String handle(StartRequestedEvent event) {
-        System.out.println("[StartRequestedEventHandler] handling start request: channel="
-                + event.channel());
+        log.debug("event=start_request outcome=started channel={}", event.channel());
         LoginResult result = loginOrRegisterUseCase.loginOrRegister(event.channel(), event.externalUserId());
 
         if (result.authorizationStatus() == AuthorizationStatus.PENDING) {
-            System.out.println("[StartRequestedEventHandler] pending channel authorization response");
+            log.info("event=start_request outcome=authorization_pending channel={}", event.channel());
             return """
                     Quantum Ledger se encuentra actualmente en una prueba piloto.
 
@@ -40,7 +43,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         }
 
         if (result.authorizationStatus() == AuthorizationStatus.REVOKED) {
-            System.out.println("[StartRequestedEventHandler] revoked channel response");
+            log.warn("event=start_request outcome=authorization_revoked channel={}", event.channel());
             return """
                     El acceso de este chat fue revocado.
 
@@ -49,7 +52,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         }
 
         if (result.isNewUser()) {
-            System.out.println("[StartRequestedEventHandler] new user start response");
+            log.info("event=start_request outcome=user_registered channel={}", event.channel());
             return """
                 ¡Bienvenido! Tu cuenta fue creada.
 
@@ -65,7 +68,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
         }
 
         if (profileUseCase.hasPendingInitialSetup(event.channel(), event.externalUserId())) {
-            System.out.println("[StartRequestedEventHandler] pending profile setup response");
+            log.info("event=start_request outcome=profile_setup_pending channel={}", event.channel());
             return """
                 Continuemos con tu configuración inicial.
 
@@ -79,7 +82,7 @@ public class StartRequestedEventHandler implements InternalEventHandler<StartReq
                 """;
         }
 
-        System.out.println("[StartRequestedEventHandler] returning existing user response");
+        log.info("event=start_request outcome=existing_user channel={}", event.channel());
         return """
                 Bienvenido de vuelta.
 

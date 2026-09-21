@@ -9,6 +9,7 @@ import com.quantummd.quantumledger.service.observability.OperationalMetrics;
 import com.quantummd.quantumledger.service.outbound.MessageSenderService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,7 +55,7 @@ public class Webhook {
     ) {
         if (!hasValidSecret(requestSecret)) {
             metrics.inboundRejected();
-            log.warn("Rejected Telegram webhook request with invalid secret");
+            log.warn("event=telegram_webhook outcome=rejected reason=invalid_secret");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("unauthorized");
         }
 
@@ -62,44 +63,54 @@ public class Webhook {
         try {
             externalEventId = externalEventId(update);
         } catch (IllegalArgumentException exception) {
-            log.warn("Rejected Telegram webhook request without an event identifier");
+            log.warn("event=telegram_webhook outcome=rejected reason=missing_event_id");
             return ResponseEntity.badRequest().body("invalid update");
         }
 
+        try (MDC.MDCCloseable ignoredCorrelation = MDC.putCloseable(
+                "correlationId",
+                Integer.toUnsignedString(externalEventId.hashCode(), 16)
+        ); MDC.MDCCloseable ignoredChannel = MDC.putCloseable("channel", Channel.TELEGRAM.name())) {
+            return processUpdate(externalEventId, update);
+        }
+    }
+
+    private ResponseEntity<String> processUpdate(String externalEventId, TelegramUpdateDTO update) {
         if (!inboundEventService.claim(Channel.TELEGRAM, externalEventId)) {
             metrics.inboundDuplicate();
-            log.info("Ignoring duplicate Telegram update");
+            log.info("event=telegram_webhook outcome=duplicate");
             return ResponseEntity.ok("ok");
         }
 
         if (!isSupportedMessage(update)) {
             inboundEventService.markCompleted(Channel.TELEGRAM, externalEventId);
             metrics.inboundUnsupported();
-            log.info("Ignoring unsupported Telegram update type");
+            log.info("event=telegram_webhook outcome=unsupported");
             return ResponseEntity.ok("ok");
         }
 
         try {
-            log.info("Telegram update received");
+            log.debug("event=telegram_webhook outcome=processing");
             IncomingMessageDTO in = toIncomingMessage(update);
-            log.debug("Telegram message mapped: channel={}, command={}", in.channel(), in.isCommand());
+            log.debug("event=telegram_message_mapped command={}", in.isCommand());
             String res = chatInboundService.receive(in);
             inboundEventService.markCompleted(Channel.TELEGRAM, externalEventId);
 
             try {
                 messageSenderService.send(in.channel(), in.externalUserId(), res);
             } catch (RuntimeException exception) {
-                log.error("Financial operation completed but Telegram response failed: errorType={}",
+                log.error("event=telegram_response outcome=failure operationCompleted=true errorType={}",
                         exception.getClass().getSimpleName());
             }
 
-            log.info("Telegram update processed successfully");
+            log.info("event=telegram_webhook outcome=completed");
             metrics.inboundCompleted();
             return ResponseEntity.ok("ok");
         } catch (Exception exception) {
             inboundEventService.markFailed(Channel.TELEGRAM, externalEventId);
             metrics.inboundFailed();
-            log.error("Failed to process Telegram update: errorType={}", exception.getClass().getSimpleName());
+            log.error("event=telegram_webhook outcome=failure errorType={}",
+                    exception.getClass().getSimpleName());
             return ResponseEntity.internalServerError().body("fail");
         }
     }

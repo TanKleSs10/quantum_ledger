@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.MovementDTOs.CreateMovementRequest;
 import com.quantummd.quantumledger.entity.CategorizationStatus;
 import com.quantummd.quantumledger.entity.Category;
@@ -19,6 +22,7 @@ import java.util.Locale;
 
 @Service
 public class MovementService {
+    private static final Logger log = LoggerFactory.getLogger(MovementService.class);
     private final MovementRepository movementRepository;
 
     public MovementService(MovementRepository movementRepository) {
@@ -27,9 +31,8 @@ public class MovementService {
 
     @Transactional
     public Movement create(CreateMovementRequest request) {
-        System.out.println("[MovementService] creating movement: profileId="
-                + request.financialProfile().getId()
-                + ", movementType=" + request.movementType());
+        log.debug("event=movement_persist outcome=started profileId={} movementType={}",
+                request.financialProfile().getId(), request.movementType());
 
         Movement movement = new Movement();
         movement.setFinancialProfile(request.financialProfile());
@@ -49,9 +52,9 @@ public class MovementService {
         movement.setChannel(request.channel());
 
         Movement savedMovement = movementRepository.save(movement);
-        System.out.println("[MovementService] movement saved: movementId="
-                + savedMovement.getId()
-                + ", categorizationStatus=" + savedMovement.getCategorizationStatus());
+        log.info("event=movement_persist outcome=created movementId={} publicCode={} movementType={} categorizationStatus={}",
+                savedMovement.getId(), savedMovement.getPublicCode(), savedMovement.getMovementType(),
+                savedMovement.getCategorizationStatus());
         return savedMovement;
     }
 
@@ -86,9 +89,8 @@ public class MovementService {
         movement.setCategory(category);
         movement.setCategorizationStatus(CategorizationStatus.CONFIRMED);
         Movement savedMovement = movementRepository.save(movement);
-        System.out.println("[MovementService] movement category confirmed: movementId="
-                + savedMovement.getId()
-                + ", categoryId=" + category.getId());
+        log.info("event=movement_category outcome=confirmed movementId={} categoryId={}",
+                savedMovement.getId(), category.getId());
     }
 
     private CategorizationStatus requireCategorizationStatus(CategorizationStatus categorizationStatus) {

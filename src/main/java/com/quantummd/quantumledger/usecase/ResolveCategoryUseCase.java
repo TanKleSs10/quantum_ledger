@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AiDTOs.AiRequest;
 import com.quantummd.quantumledger.dto.AiDTOs.AiResult;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryAiSuggestion;
@@ -22,6 +25,7 @@ import java.util.Set;
 
 @Component
 public class ResolveCategoryUseCase {
+    private static final Logger log = LoggerFactory.getLogger(ResolveCategoryUseCase.class);
     private static final String CATEGORY_RESOLUTION_PURPOSE = "category-resolution";
     private static final String NO_CATEGORIES_MESSAGE = "No hay categorías disponibles para clasificar el movimiento.";
     private static final String INVALID_AI_RESPONSE_MESSAGE = "No pude interpretar la sugerencia de la IA.";
@@ -40,8 +44,7 @@ public class ResolveCategoryUseCase {
             BigDecimal amount,
             String accountAlias
     ) {
-        System.out.println("[ResolveCategoryUseCase] resolving category: profileId="
-                + profile.getId());
+        log.debug("event=category_resolution outcome=started profileId={}", profile.getId());
 
         List<String> keywordCandidates = keywordCandidates(description);
         Optional<CategoryResolution> deterministic = resolveByKeyword(profile, keywordCandidates);
@@ -49,9 +52,8 @@ public class ResolveCategoryUseCase {
             return deterministic.get();
         }
 
-        System.out.println("[ResolveCategoryUseCase] no keyword match; delegating to AI: profileId="
-                + profile.getId()
-                + ", candidateCount=" + keywordCandidates.size());
+        log.debug("event=category_resolution outcome=keyword_not_found profileId={} candidateCount={}",
+                profile.getId(), keywordCandidates.size());
         return resolveWithAi(profile, description, amount, accountAlias);
     }
 
@@ -77,8 +79,8 @@ public class ResolveCategoryUseCase {
     }
 
     private CategoryResolution resolvedByKeyword(CategoryKeyword keyword) {
-        System.out.println("[ResolveCategoryUseCase] category resolved by keyword: categoryId="
-                + keyword.getCategory().getId());
+        log.info("event=category_resolution outcome=keyword_match categoryId={}",
+                keyword.getCategory().getId());
         return CategoryResolution.resolved(keyword.getCategory(), keyword.getKeyword());
     }
 
@@ -102,9 +104,8 @@ public class ResolveCategoryUseCase {
             return CategoryResolution.pending(null, NO_CATEGORIES_MESSAGE);
         }
 
-        System.out.println("[ResolveCategoryUseCase] requesting AI suggestion: profileId="
-                + profile.getId()
-                + ", availableCategoryCount=" + categories.size());
+        log.debug("event=category_resolution outcome=ai_requested profileId={} availableCategoryCount={}",
+                profile.getId(), categories.size());
 
         AiResult<CategoryAiSuggestion> aiResult = aiService.generate(new AiRequest(
                 CATEGORY_RESOLUTION_PURPOSE,
@@ -112,7 +113,7 @@ public class ResolveCategoryUseCase {
                 movementInput(description, amount, accountAlias)
         ), CategoryAiSuggestion.class);
         if (!aiResult.successful()) {
-            System.out.println("[ResolveCategoryUseCase] category pending: provider request unsuccessful.");
+            log.warn("event=category_resolution outcome=ai_unavailable");
             return CategoryResolution.pending(null, aiResult.message());
         }
 
@@ -135,14 +136,12 @@ public class ResolveCategoryUseCase {
             }
 
             BigDecimal confidence = BigDecimal.valueOf(suggestion.confidence()).movePointLeft(2);
-            System.out.println("[ResolveCategoryUseCase] AI suggestion validated: categoryId="
-                    + category.getId()
-                    + ", systemKey=" + category.getSystemKey()
-                    + ", confidence=" + suggestion.confidence());
+            log.info("event=category_resolution outcome=ai_suggested categoryId={} systemKey={} confidence={}",
+                    category.getId(), category.getSystemKey(), suggestion.confidence());
             String message = "Te sugiero la categoría " + category.getName() + ".";
             return CategoryResolution.suggested(category, keyword, confidence, message);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[ResolveCategoryUseCase] invalid AI response.");
+            log.warn("event=category_resolution outcome=invalid_ai_response");
             return CategoryResolution.pending(null, INVALID_AI_RESPONSE_MESSAGE);
         }
     }

@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.entity.Channel;
 import com.quantummd.quantumledger.entity.FinancialProfile;
 import com.quantummd.quantumledger.entity.User;
@@ -15,6 +18,7 @@ import java.util.Optional;
 
 @Service
 public class LoginService {
+    private static final Logger log = LoggerFactory.getLogger(LoginService.class);
     private final UserRepository userRepository;
     private final FinancialProfileRepository financialProfileRepository;
     private final UserChannelIdentityRepository channelIdentityRepository;
@@ -37,27 +41,26 @@ public class LoginService {
 
     @Transactional
     public User saveUser(User user) {
-        System.out.println("[LoginService] saving user");
+        log.debug("event=user_persist outcome=started");
         User savedUser = userRepository.save(user);
-        System.out.println("[LoginService] new user saved: userId=" + savedUser.getId());
+        log.info("event=user_persist outcome=created userId={}", savedUser.getId());
         return savedUser;
     }
 
     @Transactional
     public UserChannelIdentity saveIdentity(UserChannelIdentity identity) {
-        System.out.println("[LoginService] saving channel identity: userId="
-                + identity.getUser().getId()
-                + ", channel=" + identity.getChannel());
+        log.debug("event=channel_identity_persist outcome=started userId={} channel={}",
+                identity.getUser().getId(), identity.getChannel());
         UserChannelIdentity savedIdentity = channelIdentityRepository.save(identity);
-        System.out.println("[LoginService] channel identity saved: authorizationStatus="
-                + savedIdentity.getAuthorizationStatus());
+        log.info("event=channel_identity_persist outcome=success channel={} authorizationStatus={}",
+                savedIdentity.getChannel(), savedIdentity.getAuthorizationStatus());
         return savedIdentity;
     }
 
     @Transactional
     public FinancialProfile saveProfile(FinancialProfile profile) {
         FinancialProfile savedProfile = financialProfileRepository.save(profile);
-        System.out.println("[LoginService] financial profile saved: profileId=" + savedProfile.getId());
+        log.info("event=financial_profile_persist outcome=success profileId={}", savedProfile.getId());
         return savedProfile;
     }
 

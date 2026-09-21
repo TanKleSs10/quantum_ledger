@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.usecase;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.AuthDTOs.AuthorizedFinancialContext;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryResolution;
 import com.quantummd.quantumledger.dto.DraftDTOs.DraftCandidate;
@@ -22,6 +25,7 @@ import java.util.Optional;
 
 @Component
 public class MovementDraftUseCase {
+    private static final Logger log = LoggerFactory.getLogger(MovementDraftUseCase.class);
     private static final int CODE_ATTEMPTS = 5;
     private final FinancialAccessGuard accessGuard;
     private final MovementDraftService draftService;
@@ -55,8 +59,8 @@ public class MovementDraftUseCase {
         }
         draftService.save(draft);
         notificationQueueService.scheduleDraftReminder(draft, context.identity());
-        System.out.println("[MovementDraftUseCase] draft created: code=" + draft.getShortCode()
-                + ", missingFields=" + missingFields(draft));
+        log.info("event=movement_draft outcome=created code={} missingFieldCount={}",
+                draft.getShortCode(), missingFields(draft).size());
         return new DraftResult(draft, missingFields(draft), false);
     }
 
@@ -78,15 +82,15 @@ public class MovementDraftUseCase {
         List<String> missing = missingFields(draft);
         if (!missing.isEmpty()) {
             draftService.save(draft);
-            System.out.println("[MovementDraftUseCase] draft updated: code=" + draft.getShortCode()
-                    + ", missingFields=" + missing);
+            log.info("event=movement_draft outcome=updated code={} missingFieldCount={}",
+                    draft.getShortCode(), missing.size());
             return new DraftResult(draft, missing, false);
         }
         Movement movement = createMovement(context, draft);
         draftService.complete(draft, movement);
         notificationQueueService.cancelPending(draft);
-        System.out.println("[MovementDraftUseCase] draft completed: code=" + draft.getShortCode()
-                + ", movementCode=" + movement.getPublicCode());
+        log.info("event=movement_draft outcome=completed code={} movementCode={}",
+                draft.getShortCode(), movement.getPublicCode());
         return new DraftResult(draft, List.of(), true);
     }
 
@@ -96,7 +100,7 @@ public class MovementDraftUseCase {
         MovementDraft draft = requireOpen(context.profile(), code);
         draftService.cancel(draft);
         notificationQueueService.cancelPending(draft);
-        System.out.println("[MovementDraftUseCase] draft cancelled: code=" + draft.getShortCode());
+        log.info("event=movement_draft outcome=cancelled code={}", draft.getShortCode());
     }
 
     private MovementDraft requireOpen(FinancialProfile profile, String code) {

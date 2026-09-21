@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service.command;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategorizationResult;
 import com.quantummd.quantumledger.dto.CategoryDTOs.CategoryList;
 import com.quantummd.quantumledger.dto.ChatDTOs.IncomingMessageDTO;
@@ -10,6 +13,7 @@ import java.util.Locale;
 
 @Component
 public class CategorizationCommand implements ChatCommand {
+    private static final Logger log = LoggerFactory.getLogger(CategorizationCommand.class);
     private final CategorizationUseCase categorizationUseCase;
 
     public CategorizationCommand(CategorizationUseCase categorizationUseCase) {
@@ -19,7 +23,7 @@ public class CategorizationCommand implements ChatCommand {
     @Override
     public String execute(IncomingMessageDTO incoming) {
         String payload = commandPayload(incoming.rawText());
-        System.out.println("[CategorizationCommand] executing /categoria.");
+        log.debug("event=command_execution outcome=started command=/categoria channel={}", incoming.channel());
 
         if (payload.isBlank() || payload.equalsIgnoreCase("ayuda")) {
             return help();
@@ -55,7 +59,7 @@ public class CategorizationCommand implements ChatCommand {
 
             return formatResult(result);
         } catch (IllegalArgumentException exception) {
-            System.out.println("[CategorizationCommand] categorization failed.");
+            log.debug("event=command_execution outcome=rejected command=/categoria reason=business_validation");
             return exception.getMessage();
         }
     }

@@ -1,5 +1,8 @@
 package com.quantummd.quantumledger.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseListResponse;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpensePeriod;
 import com.quantummd.quantumledger.dto.ExpenseDTOs.ExpenseResponse;
@@ -20,6 +23,7 @@ import java.util.List;
 
 @Service
 public class ExpensesService {
+    private static final Logger log = LoggerFactory.getLogger(ExpensesService.class);
     private final MovementRepository movementRepository;
 
     public ExpensesService(MovementRepository movementRepository) {
@@ -33,11 +37,8 @@ public class ExpensesService {
             Integer limit
     ) {
         Pageable pageable = limit == null ? Pageable.unpaged() : PageRequest.of(0, limit);
-        System.out.println("[ExpensesService] list expenses by period: profileId="
-                + profile.getId()
-                + ", startDate=" + period.startDate()
-                + ", endDate=" + period.endDate()
-                + ", paged=" + pageable.isPaged());
+        log.debug("event=expense_query outcome=started profileId={} startDate={} endDate={} paged={}",
+                profile.getId(), period.startDate(), period.endDate(), pageable.isPaged());
 
         List<ExpenseResponse> expenses = movementRepository.findByFinancialProfileAndMovementTypeAndStatusAndMovementDateBetweenOrderByMovementDateDescCreatedAtDesc(
                         profile,
@@ -51,7 +52,8 @@ public class ExpensesService {
                 .map(this::entityToObject)
                 .toList();
 
-        System.out.println("[ExpensesService] expenses found=" + expenses.size());
+        log.debug("event=expense_query outcome=success profileId={} count={}",
+                profile.getId(), expenses.size());
         return new ExpenseListResponse(period, expenses);
     }
 
